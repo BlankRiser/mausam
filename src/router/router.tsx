@@ -12,9 +12,6 @@ import {
   tokenIndexRoute,
   tokenRoute,
   tokenValidationLayoutRoute,
-  toolsIndexRoute,
-  toolsRoute,
-  wallpaperRoute,
 } from './routes';
 import { queryClient } from '@/lib/query-client';
 
@@ -26,7 +23,6 @@ const routeTree = rootRoute.addChildren([
     compareStationsRoute,
   ]),
   tokenRoute.addChildren([tokenIndexRoute]),
-  toolsRoute.addChildren([toolsIndexRoute, wallpaperRoute]),
 ]);
 
 export const router = createRouter({

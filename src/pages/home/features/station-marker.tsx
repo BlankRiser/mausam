@@ -1,15 +1,18 @@
 import { Link } from '@tanstack/react-router';
 import { Popup } from '@vis.gl/react-maplibre';
-import { MoveUpRight } from 'lucide-react';
+import { ArrowUpRight, X } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import { MarkerLayer } from '@/components/map/marker-layer';
 import { Button } from '@/components/ui/button';
-import { MarkerVariant } from '@/lib/canvas-utils';
-import { getFormattedTimezone } from '@/lib/date-utils';
-import { MarkerLayerItem, prepareStationMarkers } from '@/lib/layer-utils';
+import { type MarkerVariant } from '@/lib/canvas-utils';
+import { type MarkerLayerItem, prepareStationMarkers } from '@/lib/layer-utils';
 import { getVariableData } from '@/lib/synoptic-utils';
+import { formatNumericValue, formatStationTime, getDisplayUnitMeta, getTimezoneLabel, isNumericValue } from '@/pages/station/features/station-utils';
+import { useGlobalDataStore } from '@/store/global-data.store';
+import { usePreferencesStore } from '@/store/preferences.store';
 import { useCurrentState } from '@/store/station.store';
-import { Station } from '@/types/station';
+
+import type { Station } from '@/types/station';
 
 export const StationMarker: React.FC<{
   stations: Array<Station>;
@@ -20,10 +23,7 @@ export const StationMarker: React.FC<{
   const setCurrentStation = useCurrentState((state) => state.setCurrentStation);
   const currentVariable = useCurrentState((state) => state.currentVariable);
 
-  const markerItems = useMemo(
-    () => prepareStationMarkers(stations, currentVariable),
-    [stations, currentVariable]
-  );
+  const markerItems = useMemo(() => prepareStationMarkers(stations, currentVariable), [stations, currentVariable]);
 
   const selectedId = currentStation?.STID ?? null;
 
@@ -46,23 +46,17 @@ export const StationMarker: React.FC<{
 
   return (
     <>
-      <MarkerLayer
-        items={markerItems}
-        variant={variant}
-        selectedId={selectedId}
-        onSelect={handleSelect}
-      />
+      <MarkerLayer items={markerItems} variant={variant} selectedId={selectedId} onSelect={handleSelect} />
       {activeSelectedStation && (
         <Popup
           latitude={+activeSelectedStation.LATITUDE}
           longitude={+activeSelectedStation.LONGITUDE}
-          className='bg-transparent'
           closeButton={false}
           closeOnClick={false}
           onClose={() => setCurrentStation(null)}
-          offset={[0, -8]}
+          offset={[0, -10]}
         >
-          <MarkerTooltipContents station={activeSelectedStation} units={units} />
+          <MarkerTooltipContents station={activeSelectedStation} units={units} onClose={() => setCurrentStation(null)} />
         </Popup>
       )}
     </>
@@ -72,72 +66,75 @@ export const StationMarker: React.FC<{
 const MarkerTooltipContents: React.FC<{
   station: Station;
   units: Record<string, string>;
-}> = ({ station, units }) => {
+  onClose: () => void;
+}> = ({ station, units, onClose }) => {
   const currentVariable = useCurrentState((state) => state.currentVariable);
+  const variableLabels = useGlobalDataStore((s) => s.variableLabels);
+  const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const timeMode = usePreferencesStore((s) => s.timeMode);
 
   const variables = useMemo(() => getVariableData(station, currentVariable), [station, currentVariable]);
+  const rawUnit = units?.[currentVariable] ?? variableLabels?.[currentVariable]?.unit ?? '';
+  const unitMeta = useMemo(() => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem), [currentVariable, rawUnit, unitSystem]);
+  const tzLabel = getTimezoneLabel(station.TIMEZONE, timeMode);
+  const reading = variables?.[0];
+
+  const formattedValue = useMemo(() => {
+    if (!reading || reading.value === '' || reading.value === null || reading.value === undefined) return '—';
+    const num = Number(reading.value);
+    if (isNumericValue(num)) {
+      return formatNumericValue(unitMeta.convert(num), unitMeta.decimals);
+    }
+    return String(reading.value);
+  }, [reading, unitMeta]);
+
+  const formattedDate = reading?.dateTime
+    ? formatStationTime(reading.dateTime, {
+        timezone: station.TIMEZONE,
+        timeMode,
+        formatString: 'MMM d, HH:mm',
+      })
+    : null;
 
   return (
-    <div className='relative'>
-      <div className='absolute right-[calc(95%)] bottom-[45%]'>
-        <span className='writing-vertical-lr left-0 ml-1 rotate-180 px-2 text-lg font-medium text-blue-700 backdrop-blur-3xl [writing-mode:vertical-rl] dark:text-blue-400 '>
-          {station.STID}
-        </span>
-      </div>
-      <div className='relative aspect-video h-full w-full bg-blue-500 mask-[var(--container-mask)] mask-cover mask-center'>
-        <svg
-          width='100%'
-          height='100%'
-          viewBox='0 0 1688 918'
-          className='fill-white dark:fill-black'
-          xmlns='http://www.w3.org/2000/svg'
+    <div className='w-64 rounded-lg border border-border bg-card p-3 text-xs text-card-foreground shadow-lg'>
+      <div className='flex items-start justify-between gap-2'>
+        <div className='min-w-0'>
+          <div className='flex items-center gap-1.5'>
+            <span className='font-mono text-[11px] font-semibold text-blue-600 dark:text-blue-400'>{station.STID}</span>
+            {station.SHORTNAME && <span className='truncate text-[10px] text-muted-foreground'>{station.SHORTNAME}</span>}
+          </div>
+          <p className='truncate text-[13px] font-semibold text-foreground'>{station.NAME}</p>
+        </div>
+        <button
+          type='button'
+          onClick={onClose}
+          aria-label='Close station popup'
+          className='cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
         >
-          <path
-            d='M74 12v467.986a22.999 22.999 0 0 1-12.602 20.515l-48.892 24.781A21.002 21.002 0 0 0 1 544.014V905.5c0 6.075 4.925 11 11 11h1588.5c6.08 0 11-4.925 11-11V790.173c0-8.201 4.37-15.782 11.46-19.896l53.08-30.784a21.012 21.012 0 0 0 10.46-18.166V12c0-6.075-4.92-11-11-11H85c-6.075 0-11 4.925-11 11Z'
-            strokeWidth='2'
-          />
-        </svg>
-        <div id='top-half' className='absolute inset-0 bottom-[50%] grid grid-cols-4 p-1 px-4 '>
-          <div className='col-span-3'>
-            {variables?.map((variable) => {
-              const formattedDate = getFormattedTimezone({
-                dateString: variable.dateTime,
-                timezone: station.TIMEZONE,
-                formatString: 'HH:mm MMM dd yyyy (z)',
-              });
+          <X className='size-3.5' />
+        </button>
+      </div>
 
-              const formattedValue = variable.value ? `${variable.value} ${units[currentVariable]}` : 'N/A';
+      <div className='mt-2.5 flex items-end justify-between gap-2 border-t border-border/60 pt-2 tabular-nums'>
+        <div>
+          <div className='flex items-baseline gap-1'>
+            <span className='text-lg font-semibold tracking-tight text-foreground'>{formattedValue}</span>
+            {unitMeta.unit && formattedValue !== '—' && <span className='text-[11px] text-muted-foreground'>{unitMeta.unit}</span>}
+          </div>
+          {formattedDate && (
+            <p className='text-[10px] text-muted-foreground'>
+              {formattedDate} {tzLabel}
+            </p>
+          )}
+        </div>
 
-              return (
-                <div key={variable.sensor} className='flex h-full flex-col justify-center gap-0.5 text-primary'>
-                  <span className={'text-lg font-medium'}>{formattedValue}</span>
-                  <span className='text-xs text-muted-foreground'>{formattedDate}</span>
-                </div>
-              );
-            })}
-          </div>
-          <div className='col-span-1 grid place-items-center'>
-            <Link
-              to={`/station/$stationId`}
-              params={{
-                stationId: station.STID,
-              }}
-              search={{
-                variable: currentVariable,
-              }}
-            >
-              <Button variant='outline' size='icon'>
-                <MoveUpRight className='h-4 w-4 text-blue-500' />
-              </Button>
-            </Link>
-          </div>
-        </div>
-        <div id='bottom-half' className='absolute inset-0 top-[50%]'>
-          <div className='size-full px-1.5 py-3 text-accent-foreground'>
-            <p className='truncate text-base font-medium'>{station.NAME}</p>
-            <p className='text-xs'>{station.SHORTNAME ?? ''}</p>
-          </div>
-        </div>
+        <Button asChild variant='outline' size='sm' className='h-7 gap-1 px-2 text-[11px]'>
+          <Link to='/station/$stationId' params={{ stationId: station.STID }} search={{ variable: currentVariable }}>
+            <span>Details</span>
+            <ArrowUpRight className='size-3' />
+          </Link>
+        </Button>
       </div>
     </div>
   );

@@ -1,11 +1,7 @@
 import { createRoute, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
 import { rootRoute } from './root-route';
-import {
-  networkQueryOptions,
-  stationLatestQueryOptions,
-  stationMetadataQueryOptions,
-} from '@/api/query-factory';
+import { networkQueryOptions, stationLatestQueryOptions, stationMetadataQueryOptions } from '@/api/query-factory';
 import { TokensPage } from '@/pages/add-token/add-tokens-form';
 import { CompareStations } from '@/pages/compare-stids/compare-stations';
 import { Home } from '@/pages/home/home';
@@ -13,8 +9,6 @@ import { NetworkDetailsPage } from '@/pages/networks/features/network-details';
 import { NetworksPage } from '@/pages/networks/networks';
 import { StationIndexPage } from '@/pages/station/features/choose-station';
 import { StationDetailsPage } from '@/pages/station/station';
-import { ToolsPage } from '@/pages/tools/tools-page';
-import { WallpaperPage } from '@/pages/tools/wallpapr/wallpaper-page';
 import { useKeysStore } from '@/store/env-keys.store';
 import { useGlobalDataStore } from '@/store/global-data.store';
 import { SensorVariables } from '@/types/station';
@@ -68,7 +62,7 @@ export const stationIndexRoute = createRoute({
 });
 
 const stationRouteSchema = z.object({
-  variable: z.union([z.string(), z.custom<keyof SensorVariables>()]),
+  variable: z.union([z.string(), z.custom<keyof SensorVariables>()]).optional(),
 });
 
 export const stationRoute = createRoute({
@@ -146,20 +140,4 @@ export const compareStationsRoute = createRoute({
   validateSearch: z.object({
     stids: z.string().optional(),
   }),
-});
-
-export const toolsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'tools',
-});
-export const toolsIndexRoute = createRoute({
-  getParentRoute: () => toolsRoute,
-  path: '/',
-  component: ToolsPage,
-});
-
-export const wallpaperRoute = createRoute({
-  getParentRoute: () => toolsRoute,
-  path: 'wallpaper',
-  component: WallpaperPage,
 });
