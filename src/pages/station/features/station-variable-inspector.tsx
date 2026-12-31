@@ -37,6 +37,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getVariableIcon } from '@/data/variables';
+import { useActiveThemeDefinition } from '@/lib/trellis-theme';
 import { cn } from '@/lib/utils';
 import { useGlobalDataStore } from '@/store/global-data.store';
 
@@ -59,6 +60,8 @@ interface NonNumericPoint {
 export const StationVariableInspector = () => {
   const { stationId, latestData, stationTimezone, unitSystem, timeMode, selectedVariable, selectedSensor, selectVariable } = useStationContext();
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
+  const { definition, resolvedMode } = useActiveThemeDefinition();
+  const chartAccent = definition.chartAccent[resolvedMode];
 
   const sensorKeys = useMemo(() => getSensorKeysForVariable(latestData, selectedVariable), [latestData, selectedVariable]);
 
@@ -331,8 +334,8 @@ export const StationVariableInspector = () => {
                 <AreaChart data={numericPoints} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
                   <defs>
                     <linearGradient id={`area-grad-${selectedVariable}`} x1='0' y1='0' x2='0' y2='1'>
-                      <stop offset='0%' stopColor='oklch(0.62 0.2 259)' stopOpacity={0.22} />
-                      <stop offset='100%' stopColor='oklch(0.62 0.2 259)' stopOpacity={0.01} />
+                      <stop offset='0%' stopColor={chartAccent} stopOpacity={0.22} />
+                      <stop offset='100%' stopColor={chartAccent} stopOpacity={0.01} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid stroke='var(--border)' strokeOpacity={0.5} strokeDasharray='3 3' vertical={false} />
@@ -384,13 +387,13 @@ export const StationVariableInspector = () => {
                   <Area
                     type='monotone'
                     dataKey='value'
-                    stroke='oklch(0.62 0.2 259)'
+                    stroke={chartAccent}
                     strokeWidth={2}
                     fill={`url(#area-grad-${selectedVariable})`}
                     isAnimationActive={false}
                     activeDot={{
                       r: 4.5,
-                      fill: 'oklch(0.62 0.2 259)',
+                      fill: chartAccent,
                       stroke: 'var(--card)',
                       strokeWidth: 2,
                     }}
@@ -402,7 +405,7 @@ export const StationVariableInspector = () => {
                             cx={dotProps.cx}
                             cy={dotProps.cy}
                             r={3.5}
-                            fill='oklch(0.62 0.2 259)'
+                            fill={chartAccent}
                             stroke='var(--card)'
                             strokeWidth={2}
                           />
@@ -516,7 +519,7 @@ export const StationVariableInspector = () => {
                     />
                     <Bar dataKey='range' radius={[4, 4, 4, 4]} isAnimationActive={false}>
                       {dailyMinMax.map((entry, idx) => (
-                        <Cell key={entry.date} fill={idx === dailyMinMax.length - 1 ? 'oklch(0.62 0.2 259)' : 'oklch(0.62 0.14 259 / 0.55)'} />
+                        <Cell key={entry.date} fill={chartAccent} fillOpacity={idx === dailyMinMax.length - 1 ? 1 : 0.45} />
                       ))}
                     </Bar>
                   </BarChart>

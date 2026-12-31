@@ -1,7 +1,7 @@
 import NumberFlow from '@number-flow/react';
 import { Link } from '@tanstack/react-router';
 import { useMediaQuery } from '@uidotdev/usehooks';
-import { ArrowUpRight, Check, Clock, Copy, ExternalLink, Lock, MapPin } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Check, Clock, Copy, ExternalLink, Lock, MapPin } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Compass } from '@/components/charts/compass';
@@ -12,6 +12,7 @@ import { getVariableIcon } from '@/data/variables';
 import {
   degToCardinal,
   formatElevation,
+  formatNumericValue,
   formatRelativeObservation,
   formatStationTime,
   getDisplayUnitMeta,
@@ -63,12 +64,27 @@ const SummaryContent = ({ units }: { units: Record<string, string> }) => {
     const rawUnit = units?.[currentVariable] ?? variableLabels?.[currentVariable]?.unit ?? '';
     const unitMeta = getDisplayUnitMeta(currentVariable, rawUnit, unitSystem);
     const numericValue = isNumericValue(ob?.value) ? unitMeta.convert(ob.value) : null;
+
+    // Extract recent min/max envelope when available
+    const mm = firstKey ? currentStation.MINMAX?.[firstKey] : undefined;
+    const mins = (mm?.value_min_utc ?? mm?.value_min_local ?? []).filter(isNumericValue);
+    const maxs = (mm?.value_max_utc ?? mm?.value_max_local ?? []).filter(isNumericValue);
+    const minMax =
+      mins.length > 0 && maxs.length > 0
+        ? {
+            min: unitMeta.convert(Math.min(...mins)),
+            max: unitMeta.convert(Math.max(...maxs)),
+            days: mm?.dates?.length ?? Math.max(mins.length, maxs.length),
+          }
+        : null;
+
     return {
       sensorKey: firstKey,
       dateTime: ob?.date_time,
       rawValue: ob?.value,
       numericValue,
       unitMeta,
+      minMax,
       label: variableLabels?.[currentVariable]?.long_name ?? currentVariable,
     };
   }, [currentStation, currentVariable, unitSystem, units, variableLabels]);
@@ -76,6 +92,11 @@ const SummaryContent = ({ units }: { units: Record<string, string> }) => {
   const elevation = useMemo(() => {
     if (!currentStation) return null;
     return formatElevation(currentStation.ELEVATION, currentStation.UNITS?.elevation ?? 'm', unitSystem);
+  }, [currentStation, unitSystem]);
+
+  const elevDem = useMemo(() => {
+    if (!currentStation?.ELEV_DEM) return null;
+    return formatElevation(currentStation.ELEV_DEM, currentStation.UNITS?.elevation ?? 'm', unitSystem);
   }, [currentStation, unitSystem]);
 
   if (!currentStation) {
@@ -98,6 +119,29 @@ const SummaryContent = ({ units }: { units: Record<string, string> }) => {
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
   const locationParts = [currentStation.COUNTY, currentStation.STATE, currentStation.COUNTRY].filter(Boolean);
   const isWindDir = currentVariable.includes('wind_direction') || currentVariable.includes('peak_wind_direction');
+
+  const sensorVarCount = Object.keys(currentStation.SENSOR_VARIABLES ?? {}).length;
+  const sensorStreamCount = Object.values(currentStation.SENSOR_VARIABLES ?? {}).reduce(
+    (sum, group) => sum + (group && typeof group === 'object' ? Object.keys(group).length : 0),
+    0
+  );
+  const providers = currentStation.PROVIDERS ?? [];
+
+  const recordStart = currentStation.PERIOD_OF_RECORD?.start
+    ? formatStationTime(currentStation.PERIOD_OF_RECORD.start, {
+        timezone: tz,
+        timeMode,
+        formatString: 'MMM d, yyyy',
+      })
+    : null;
+  const recordEnd = currentStation.PERIOD_OF_RECORD?.end
+    ? formatStationTime(currentStation.PERIOD_OF_RECORD.end, {
+        timezone: tz,
+        timeMode,
+        formatString: 'MMM d, yyyy',
+      })
+    : null;
+  const recordDisplay = recordStart || recordEnd ? `${recordStart ?? '—'} – ${recordEnd ?? 'Present'}` : '—';
 
   const handleCopyCoords = async () => {
     if (!hasCoords) return;
@@ -124,6 +168,12 @@ const SummaryContent = ({ units }: { units: Record<string, string> }) => {
             <Badge variant='warning' appearance='light' size='xs' shape='circle'>
               <Lock className='size-2.5' />
               Restricted
+            </Badge>
+          )}
+          {currentStation.QC_FLAGGED && (
+            <Badge variant='warning' appearance='outline' size='xs' shape='circle'>
+              <AlertTriangle className='size-2.5' />
+              QC flagged
             </Badge>
           )}
         </div>
@@ -189,6 +239,16 @@ const SummaryContent = ({ units }: { units: Record<string, string> }) => {
               </div>
             )}
           </div>
+
+          {activeReading.minMax && (
+            <div className='mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground'>
+              <span>{activeReading.minMax.days}d range</span>
+              <span className='font-medium text-foreground'>
+                {formatNumericValue(activeReading.minMax.min, activeReading.unitMeta.decimals)} –{' '}
+                {formatNumericValue(activeReading.minMax.max, activeReading.unitMeta.decimals)} {activeReading.unitMeta.unit}
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -201,85 +261,128 @@ const SummaryContent = ({ units }: { units: Record<string, string> }) => {
       </Button>
 
       {/* Structured details */}
-      <dl className='divide-y divide-border/60 rounded-lg border border-border bg-background/50 px-3'>
-        <SummaryRow
-          label='Network'
-          value={
-            currentStation.MNET_ID ? (
-              <Link
-                to='/networks/$networkId'
-                params={{ networkId: String(currentStation.MNET_ID) }}
-                className='font-medium text-blue-600 hover:underline dark:text-blue-400'
-              >
-                {currentStation.SHORTNAME ?? currentStation.MNET_SHORTNAME ?? currentStation.MNET_ID}
-              </Link>
-            ) : (
-              '—'
-            )
-          }
-        />
-        <SummaryRow
-          label='Elevation'
-          value={
-            elevation ? (
+      <div className='space-y-4'>
+        <DetailSection title='Identity & Network'>
+          <SummaryRow
+            label='Network'
+            value={
+              currentStation.MNET_ID ? (
+                <Link
+                  to='/networks/$networkId'
+                  params={{ networkId: String(currentStation.MNET_ID) }}
+                  className='font-medium text-blue-600 hover:underline dark:text-blue-400'
+                >
+                  <span>{currentStation.SHORTNAME ?? currentStation.MNET_SHORTNAME ?? currentStation.MNET_ID}</span>
+                  {currentStation.MNET_LONGNAME && currentStation.MNET_LONGNAME !== currentStation.SHORTNAME && (
+                    <span className='ml-1 font-normal text-muted-foreground'>({currentStation.MNET_LONGNAME})</span>
+                  )}
+                </Link>
+              ) : (
+                '—'
+              )
+            }
+          />
+          {currentStation.ID && <SummaryRow label='Internal ID' value={<span className='font-mono tabular-nums'>{currentStation.ID}</span>} />}
+          {currentStation.SGID && <SummaryRow label='SGID' value={<span className='font-mono'>{currentStation.SGID}</span>} />}
+          {currentStation.WIMS_ID && <SummaryRow label='WIMS ID' value={<span className='font-mono'>{currentStation.WIMS_ID}</span>} />}
+          <SummaryRow
+            label='Sensors'
+            value={
               <span className='tabular-nums'>
-                {elevation.formatted} {elevation.unit}
+                {sensorVarCount} variables{sensorStreamCount > sensorVarCount ? ` (${sensorStreamCount} streams)` : ''}
               </span>
-            ) : (
-              '—'
-            )
-          }
-        />
-        <SummaryRow
-          label='Coordinates'
-          value={
-            hasCoords ? (
-              <div className='flex items-center justify-end gap-1'>
-                <button
-                  type='button'
-                  onClick={handleCopyCoords}
-                  className='inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 font-mono text-[11px] transition-colors hover:bg-accent'
-                >
-                  <span>
-                    {lat.toFixed(4)}, {lon.toFixed(4)}
-                  </span>
-                  {copiedCoords ? <Check className='size-3 text-green-600 dark:text-green-400' /> : <Copy className='size-3 opacity-60' />}
-                </button>
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  className='rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground'
-                  aria-label='Open in Google Maps'
-                >
-                  <ExternalLink className='size-3' />
-                </a>
+            }
+          />
+          <SummaryRow label='Record' value={<span className='tabular-nums'>{recordDisplay}</span>} />
+        </DetailSection>
+
+        <DetailSection title='Location & Zones'>
+          <SummaryRow
+            label='Elevation'
+            value={
+              elevation ? (
+                <span className='tabular-nums'>
+                  {elevation.formatted} {elevation.unit}
+                  {elevDem && (
+                    <span className='ml-1 font-normal text-muted-foreground'>
+                      (DEM {elevDem.formatted} {elevDem.unit})
+                    </span>
+                  )}
+                </span>
+              ) : (
+                '—'
+              )
+            }
+          />
+          <SummaryRow
+            label='Coordinates'
+            value={
+              hasCoords ? (
+                <div className='flex items-center justify-end gap-1'>
+                  <button
+                    type='button'
+                    onClick={handleCopyCoords}
+                    className='inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 font-mono text-[11px] transition-colors hover:bg-accent'
+                  >
+                    <span>
+                      {lat.toFixed(4)}, {lon.toFixed(4)}
+                    </span>
+                    {copiedCoords ? <Check className='size-3 text-green-600 dark:text-green-400' /> : <Copy className='size-3 opacity-60' />}
+                  </button>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className='rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground'
+                    aria-label='Open in Google Maps'
+                  >
+                    <ExternalLink className='size-3' />
+                  </a>
+                </div>
+              ) : (
+                '—'
+              )
+            }
+          />
+          <SummaryRow label='Timezone' value={<span className='font-mono text-[11px]'>{tz}</span>} />
+          {currentStation.CWA && <SummaryRow label='CWA' value={currentStation.CWA} />}
+          {currentStation.NWSZONE && <SummaryRow label='NWS Zone' value={currentStation.NWSZONE} />}
+          {currentStation.NWSFIREZONE && <SummaryRow label='NWS Fire Zone' value={currentStation.NWSFIREZONE} />}
+          {currentStation.GACC && <SummaryRow label='GACC' value={currentStation.GACC} />}
+        </DetailSection>
+
+        {providers.length > 0 && (
+          <DetailSection title='Data Providers'>
+            {providers.map((provider, idx) => (
+              <div key={`${provider.name}-${idx}`} className='flex items-center justify-between gap-2 py-2 text-xs'>
+                {provider.url ? (
+                  <a
+                    href={provider.url}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className='inline-flex items-center gap-1 font-medium text-blue-600 hover:underline dark:text-blue-400'
+                  >
+                    <span>{provider.name}</span>
+                    <ExternalLink className='size-3' />
+                  </a>
+                ) : (
+                  <span className='font-medium text-foreground'>{provider.name}</span>
+                )}
               </div>
-            ) : (
-              '—'
-            )
-          }
-        />
-        <SummaryRow label='NWS Zone' value={currentStation.NWSZONE || '—'} />
-        <SummaryRow label='Timezone' value={<span className='font-mono text-[11px]'>{tz}</span>} />
-        <SummaryRow
-          label='Record Start'
-          value={
-            <span className='tabular-nums'>
-              {currentStation.PERIOD_OF_RECORD?.start
-                ? formatStationTime(currentStation.PERIOD_OF_RECORD.start, {
-                    timezone: tz,
-                    timeMode,
-                    formatString: 'MMM d, yyyy',
-                  })
-                : '—'}
-            </span>
-          }
-        />
-      </dl>
+            ))}
+          </DetailSection>
+        )}
+      </div>
     </div>
   );
 };
+
+const DetailSection = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className='space-y-1.5'>
+    <h3 className='text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'>{title}</h3>
+    <dl className='divide-y divide-border/60 rounded-lg border border-border bg-background/50 px-3'>{children}</dl>
+  </section>
+);
 
 const SummaryRow = ({ label, value }: { label: string; value: ReactNode }) => (
   <div className='flex items-baseline justify-between gap-3 py-2 text-xs'>

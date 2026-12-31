@@ -1,10 +1,7 @@
 import { Link, linkOptions, useRouterState } from '@tanstack/react-router';
-import { Map as MapIcon, Moon, Network, Radio, Sun } from 'lucide-react';
+import { Map as MapIcon, Network, Radio } from 'lucide-react';
 import { MausamLogo } from '@/components/common/mausam-logo';
-import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useTheme } from '@/hooks/use-theme';
-import { useResolvedTheme } from '@/lib/trellis-theme';
+import { ThemeSwitcher } from '@/components/common/theme-switcher';
 import { cn } from '@/lib/utils';
 
 const navOptions = linkOptions([
@@ -29,13 +26,7 @@ const navOptions = linkOptions([
 ]);
 
 export const Navbar = () => {
-  const { setTheme } = useTheme();
-  const resolvedTheme = useResolvedTheme();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-
-  const toggleTheme = () => {
-    setTheme(resolvedTheme === 'light' ? 'dark' : 'light');
-  };
 
   return (
     <header className='sticky top-0 z-40 h-[var(--nav-height)] w-full border-b border-border bg-card'>
@@ -79,21 +70,7 @@ export const Navbar = () => {
         </div>
 
         <div className='flex items-center gap-1.5'>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type='button'
-                size='icon'
-                variant='outline'
-                onClick={toggleTheme}
-                aria-label={resolvedTheme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
-                className='size-7 border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
-              >
-                {resolvedTheme === 'light' ? <Moon className='size-3.5' /> : <Sun className='size-3.5' />}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{resolvedTheme === 'light' ? 'Dark theme' : 'Light theme'}</TooltipContent>
-          </Tooltip>
+          <ThemeSwitcher />
         </div>
       </div>
     </header>

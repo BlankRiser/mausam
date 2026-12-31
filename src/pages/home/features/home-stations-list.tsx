@@ -4,7 +4,14 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, Search, X } from 'lucide
 import { useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { degToCardinal, formatNumericValue, getDisplayUnitMeta, isNumericValue } from '@/pages/station/features/station-utils';
+import {
+  degToCardinal,
+  formatNumericValue,
+  formatStationTime,
+  getDisplayUnitMeta,
+  isNumericValue,
+  type TimeMode,
+} from '@/pages/station/features/station-utils';
 import { useGlobalDataStore } from '@/store/global-data.store';
 import { usePreferencesStore } from '@/store/preferences.store';
 import { useCurrentState } from '@/store/station.store';
@@ -18,8 +25,21 @@ interface StationMapRow {
   status: string;
   value: number | null;
   rawUnit: string;
+  dateTime: string | null;
+  timezone: string;
   station: Station;
 }
+
+const formatCompactObTime = (dateInput: string | null, timezone: string, timeMode: TimeMode): string => {
+  if (!dateInput || dateInput === 'N/A') return '—';
+  const dateKey = formatStationTime(dateInput, { timezone, timeMode, formatString: 'yyyy-MM-dd' });
+  const todayKey = formatStationTime(new Date(), { timezone, timeMode, formatString: 'yyyy-MM-dd' });
+  if (dateKey === '—') return '—';
+  if (dateKey === todayKey) {
+    return formatStationTime(dateInput, { timezone, timeMode, formatString: 'HH:mm' });
+  }
+  return formatStationTime(dateInput, { timezone, timeMode, formatString: 'MMM d, HH:mm' });
+};
 
 export const HomeStationsList = ({
   stations,
@@ -34,6 +54,7 @@ export const HomeStationsList = ({
   const currentStation = useCurrentState((s) => s.currentStation);
   const setCurrentStation = useCurrentState((s) => s.setCurrentStation);
   const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const timeMode = usePreferencesStore((s) => s.timeMode);
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
 
   const [query, setQuery] = useState('');
@@ -48,7 +69,8 @@ export const HomeStationsList = ({
       .map((station) => {
         const sensorGroup = station.SENSOR_VARIABLES?.[currentVariable as keyof Station['SENSOR_VARIABLES']];
         const firstSensorKey = sensorGroup && typeof sensorGroup === 'object' ? Object.keys(sensorGroup)[0] : undefined;
-        const rawVal = firstSensorKey ? station.OBSERVATIONS?.[firstSensorKey]?.value : undefined;
+        const ob = firstSensorKey ? station.OBSERVATIONS?.[firstSensorKey] : undefined;
+        const rawVal = ob?.value;
         return {
           stid: station.STID,
           name: station.NAME,
@@ -56,6 +78,8 @@ export const HomeStationsList = ({
           status: station.STATUS,
           value: isNumericValue(rawVal) ? rawVal : null,
           rawUnit,
+          dateTime: ob?.date_time ?? null,
+          timezone: station.TIMEZONE || 'UTC',
           station,
         };
       })
@@ -108,6 +132,16 @@ export const HomeStationsList = ({
         },
       },
       {
+        id: 'updated',
+        accessorFn: (row) => (row.dateTime ? new Date(row.dateTime).getTime() : 0),
+        header: ({ column }) => <SortHeader label={timeMode === 'utc' ? 'Time (UTC)' : 'Time'} column={column} align='right' />,
+        cell: ({ row }) => (
+          <span className='block text-right text-[11px] whitespace-nowrap text-muted-foreground tabular-nums'>
+            {formatCompactObTime(row.original.dateTime, row.original.timezone, timeMode)}
+          </span>
+        ),
+      },
+      {
         id: 'open',
         enableSorting: false,
         header: () => null,
@@ -126,7 +160,7 @@ export const HomeStationsList = ({
         ),
       },
     ],
-    [currentStation?.STID, currentVariable, isWindDir, unitMeta]
+    [currentStation?.STID, currentVariable, isWindDir, timeMode, unitMeta]
   );
 
   const table = useReactTable({
@@ -177,7 +211,8 @@ export const HomeStationsList = ({
                   <th
                     key={header.id}
                     className={cn(
-                      'h-8 border-b border-border px-2.5 text-left text-[11px] font-medium whitespace-nowrap text-muted-foreground',
+                      'h-8 border-b border-border px-2.5 text-[11px] font-medium whitespace-nowrap text-muted-foreground',
+                      header.id === 'value' || header.id === 'updated' ? 'text-right' : 'text-left',
                       header.id === 'open' && 'w-8 px-1'
                     )}
                   >
@@ -217,7 +252,7 @@ export const HomeStationsList = ({
                         className={cn(
                           'border-b border-border/50 px-2.5 py-2 align-middle',
                           cell.column.id === 'open' && 'w-8 px-1',
-                          cell.column.id === 'name' && 'max-w-[190px]'
+                          cell.column.id === 'name' && 'max-w-[160px]'
                         )}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}

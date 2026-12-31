@@ -16,7 +16,7 @@ import { StationVariableInspector } from './features/station-variable-inspector'
 import { stationLatestQueryOptions, stationMetadataQueryOptions } from '@/api/query-factory';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getMausamTrellisTokens, useResolvedTheme } from '@/lib/trellis-theme';
+import { getMausamTrellisTokens, useActiveThemeDefinition } from '@/lib/trellis-theme';
 import { cn } from '@/lib/utils';
 import { stationRoute } from '@/router/routes';
 import { usePreferencesStore } from '@/store/preferences.store';
@@ -206,9 +206,9 @@ const StationDetailsContent = () => {
 };
 
 const DesktopTrellisWorkspace = ({ onRegisterFocusInspector }: { onRegisterFocusInspector: (fn: () => void) => void }) => {
-  const resolvedTheme = useResolvedTheme();
+  const { preset, resolvedMode: resolvedTheme } = useActiveThemeDefinition();
 
-  const workspaceTokens = useMemo(() => getMausamTrellisTokens(resolvedTheme), [resolvedTheme]);
+  const workspaceTokens = useMemo(() => getMausamTrellisTokens(resolvedTheme, preset), [preset, resolvedTheme]);
 
   return (
     <WorkspaceProvider>

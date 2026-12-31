@@ -9,7 +9,7 @@ import { networkQueryOptions } from '@/api/query-factory';
 import { RecentIdCombobox } from '@/components/common/recent-id-combobox';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getMausamTrellisTokens, useResolvedTheme } from '@/lib/trellis-theme';
+import { getMausamTrellisTokens, useActiveThemeDefinition } from '@/lib/trellis-theme';
 import { cn } from '@/lib/utils';
 import { NetworkMetaDetails } from '@/pages/networks/features/network-meta-details';
 import { NetworkStationsGlobe } from '@/pages/networks/features/network-stations-globe';
@@ -32,7 +32,7 @@ const NetworkDetailsContent = () => {
   const { networkId } = networkRoute.useParams();
   const navigate = useNavigate({ from: '/networks/$networkId' });
   const isDesktop = useMediaQuery('(min-width: 1024px)');
-  const resolvedTheme = useResolvedTheme();
+  const { preset, resolvedMode: resolvedTheme } = useActiveThemeDefinition();
   const unitSystem = usePreferencesStore((s) => s.unitSystem);
   const setUnitSystem = usePreferencesStore((s) => s.setUnitSystem);
   const timeMode = usePreferencesStore((s) => s.timeMode);
@@ -44,7 +44,7 @@ const NetworkDetailsContent = () => {
 
   const { data } = useSuspenseQuery(networkQueryOptions({ networkId }));
   const network = data.MNET?.[0];
-  const workspaceTokens = useMemo(() => getMausamTrellisTokens(resolvedTheme), [resolvedTheme]);
+  const workspaceTokens = useMemo(() => getMausamTrellisTokens(resolvedTheme, preset), [preset, resolvedTheme]);
 
   useEffect(() => {
     const label = network?.SHORTNAME ?? network?.LONGNAME;

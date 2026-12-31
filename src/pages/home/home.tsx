@@ -6,7 +6,7 @@ import { HomeStationsList } from './features/home-stations-list';
 import { MapContainer } from './features/MapContainer';
 import { StationSummary } from './features/station-summary';
 import { useStationMetadata } from '@/api/use-station-data';
-import { getMausamTrellisTokens, useResolvedTheme } from '@/lib/trellis-theme';
+import { getMausamTrellisTokens, useActiveThemeDefinition } from '@/lib/trellis-theme';
 import { useCurrentState } from '@/store/station.store';
 
 const StationSummaryController = ({ onRegisterFocusSummary }: { onRegisterFocusSummary: (fn: () => void) => void }) => {
@@ -35,7 +35,7 @@ const StationSummaryController = ({ onRegisterFocusSummary }: { onRegisterFocusS
 };
 
 export const Home = () => {
-  const resolvedTheme = useResolvedTheme();
+  const { preset, resolvedMode: resolvedTheme } = useActiveThemeDefinition();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const { data, refetch, isFetching } = useStationMetadata();
   const focusSummaryRef = useRef<() => void>(() => {});
@@ -44,7 +44,7 @@ export const Home = () => {
     void refetch();
   }, [refetch]);
 
-  const workspaceTokens = useMemo(() => getMausamTrellisTokens(resolvedTheme), [resolvedTheme]);
+  const workspaceTokens = useMemo(() => getMausamTrellisTokens(resolvedTheme, preset), [preset, resolvedTheme]);
   const stations = data?.STATION ?? [];
   const units = data?.UNITS ?? {};
 

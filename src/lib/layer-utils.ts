@@ -1,6 +1,7 @@
 import { buildMarkerIconId, MarkerRenderOptions, MarkerVariant, parseMarkerIconId, renderMarkerImage, ResolvedTheme } from './canvas-utils';
 import { MinMax, Station } from '@/types/station';
 
+import type { ThemePreset } from '@/lib/themes';
 import type { FeatureCollection, Point } from 'geojson';
 import type { Map as MapLibreMap, MapLayerMouseEvent, MapStyleImageMissingEvent, SymbolLayerSpecification } from 'maplibre-gl';
 
@@ -12,6 +13,7 @@ export interface MarkerLayerItem<T = unknown> {
   longitude: number;
   latitude: number;
   label: string;
+  bgColor?: string;
   variant?: MarkerVariant;
   data: T;
 }
@@ -45,7 +47,8 @@ export function buildMarkerGeoJson<T>(
   items: Array<MarkerLayerItem<T>>,
   defaultVariant: MarkerVariant,
   theme: ResolvedTheme,
-  selectedId: string | null
+  selectedId: string | null,
+  preset: ThemePreset = 'default'
 ): {
   geojson: FeatureCollection<Point>;
   uniqueIconOptions: Map<string, MarkerRenderOptions>;
@@ -60,6 +63,8 @@ export function buildMarkerGeoJson<T>(
       variant: item.variant ?? defaultVariant,
       label: item.label,
       theme,
+      preset,
+      bgColor: item.bgColor,
       isSelected,
     };
     const iconId = buildMarkerIconId(opts);
@@ -179,7 +184,8 @@ export function getSensorVariableDetails(station: Station, selectedVariable: key
 export function prepareStationMarkers(
   stations: Array<Station> | undefined,
   currentVariable: keyof Station['SENSOR_VARIABLES'],
-  formatValue?: (rawValue: number) => string
+  formatValue?: (rawValue: number) => string,
+  resolveColor?: (rawValue: number) => string
 ): Array<MarkerLayerItem<Station>> {
   if (!stations?.length) return [];
   const items: Array<MarkerLayerItem<Station>> = [];
@@ -194,13 +200,16 @@ export function prepareStationMarkers(
     const latitude = +station.LATITUDE;
     if (Number.isNaN(longitude) || Number.isNaN(latitude)) continue;
 
-    const label = typeof rawValue === 'number' ? (formatValue ? formatValue(rawValue) : rawValue.toFixed(0)) : String(rawValue);
+    const isNum = typeof rawValue === 'number';
+    const label = isNum ? (formatValue ? formatValue(rawValue) : rawValue.toFixed(0)) : String(rawValue);
+    const bgColor = isNum && resolveColor ? resolveColor(rawValue) : undefined;
 
     items.push({
       id: station.STID,
       longitude,
       latitude,
       label,
+      bgColor,
       data: station,
     });
   }

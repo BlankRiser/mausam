@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { type MarkerVariant } from '@/lib/canvas-utils';
 import { type MarkerLayerItem, prepareStationMarkers } from '@/lib/layer-utils';
 import { getVariableData } from '@/lib/synoptic-utils';
+import { evaluateScaleColor, type WeatherColorScale } from '@/lib/weather-color-scales';
 import { formatNumericValue, formatStationTime, getDisplayUnitMeta, getTimezoneLabel, isNumericValue } from '@/pages/station/features/station-utils';
 import { useGlobalDataStore } from '@/store/global-data.store';
 import { usePreferencesStore } from '@/store/preferences.store';
@@ -17,8 +18,9 @@ import type { Station } from '@/types/station';
 export const StationMarker: React.FC<{
   stations: Array<Station>;
   units: Record<string, string>;
+  colorScale: WeatherColorScale;
   variant?: MarkerVariant;
-}> = ({ stations, units, variant = 'rectangle' }) => {
+}> = ({ stations, units, colorScale, variant = 'rectangle' }) => {
   const currentStation = useCurrentState((state) => state.currentStation);
   const setCurrentStation = useCurrentState((state) => state.setCurrentStation);
   const currentVariable = useCurrentState((state) => state.currentVariable);
@@ -30,11 +32,16 @@ export const StationMarker: React.FC<{
 
   const markerItems = useMemo(
     () =>
-      prepareStationMarkers(stations, currentVariable, (val) => {
-        const converted = unitMeta.convert(val);
-        return Math.round(converted).toString();
-      }),
-    [stations, currentVariable, unitMeta]
+      prepareStationMarkers(
+        stations,
+        currentVariable,
+        (val) => {
+          const converted = unitMeta.convert(val);
+          return Math.round(converted).toString();
+        },
+        (val) => evaluateScaleColor(colorScale, val, rawUnit).color
+      ),
+    [stations, currentVariable, unitMeta, colorScale, rawUnit]
   );
 
   const selectedId = currentStation?.STID ?? null;
@@ -68,7 +75,7 @@ export const StationMarker: React.FC<{
           onClose={() => setCurrentStation(null)}
           offset={[0, -10]}
         >
-          <MarkerTooltipContents station={activeSelectedStation} units={units} onClose={() => setCurrentStation(null)} />
+          <MarkerTooltipContents station={activeSelectedStation} units={units} colorScale={colorScale} onClose={() => setCurrentStation(null)} />
         </Popup>
       )}
     </>
@@ -78,8 +85,9 @@ export const StationMarker: React.FC<{
 const MarkerTooltipContents: React.FC<{
   station: Station;
   units: Record<string, string>;
+  colorScale: WeatherColorScale;
   onClose: () => void;
-}> = ({ station, units, onClose }) => {
+}> = ({ station, units, colorScale, onClose }) => {
   const currentVariable = useCurrentState((state) => state.currentVariable);
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
   const unitSystem = usePreferencesStore((s) => s.unitSystem);
@@ -99,6 +107,13 @@ const MarkerTooltipContents: React.FC<{
     }
     return String(reading.value);
   }, [reading, unitMeta]);
+
+  const readingColor = useMemo(() => {
+    if (!reading || reading.value === '' || reading.value === null || reading.value === undefined) return null;
+    const num = Number(reading.value);
+    if (!isNumericValue(num)) return null;
+    return evaluateScaleColor(colorScale, num, rawUnit).color;
+  }, [colorScale, rawUnit, reading]);
 
   const formattedDate = reading?.dateTime
     ? formatStationTime(reading.dateTime, {
@@ -130,7 +145,14 @@ const MarkerTooltipContents: React.FC<{
 
       <div className='mt-2.5 flex items-end justify-between gap-2 border-t border-border/60 pt-2 tabular-nums'>
         <div>
-          <div className='flex items-baseline gap-1'>
+          <div className='flex items-baseline gap-1.5'>
+            {readingColor && (
+              <span
+                aria-hidden='true'
+                className='size-2.5 shrink-0 self-center rounded-full border border-black/15 dark:border-white/20'
+                style={{ backgroundColor: readingColor }}
+              />
+            )}
             <span className='text-lg font-semibold tracking-tight text-foreground'>{formattedValue}</span>
             {unitMeta.unit && formattedValue !== '—' && <span className='text-[11px] text-muted-foreground'>{unitMeta.unit}</span>}
           </div>

@@ -1,3 +1,6 @@
+import { getThemeDefinition, isThemePreset, type ThemePreset } from '@/lib/themes';
+import { getContrastTextColor, getMarkerBorderColor } from '@/lib/weather-color-scales';
+
 export type MarkerVariant = 'square' | 'rectangle' | 'circle';
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -5,6 +8,8 @@ export interface MarkerRenderOptions {
   variant: MarkerVariant;
   label: string;
   theme: ResolvedTheme;
+  preset?: ThemePreset;
+  bgColor?: string; // Optional #rrggbb fill derived from weather color scale
   isSelected: boolean;
 }
 
@@ -25,13 +30,7 @@ interface MarkerShapeLayout {
 interface MarkerShapeStrategy {
   getLayout: (ctx: CanvasRenderingContext2D, label: string, baseFontSize: number) => MarkerShapeLayout;
   traceHaloPath: (ctx: CanvasRenderingContext2D, logicalWidth: number, logicalHeight: number) => void;
-  traceBodyPath: (
-    ctx: CanvasRenderingContext2D,
-    boxX: number,
-    boxY: number,
-    boxWidth: number,
-    boxHeight: number
-  ) => void;
+  traceBodyPath: (ctx: CanvasRenderingContext2D, boxX: number, boxY: number, boxWidth: number, boxHeight: number) => void;
 }
 
 const FONT_FAMILY = 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
@@ -64,13 +63,7 @@ function makeFont(fontSize: number): string {
   return `600 ${fontSize}px ${FONT_FAMILY}`;
 }
 
-function computeFittedFontSize(
-  ctx: CanvasRenderingContext2D,
-  label: string,
-  baseFontSize: number,
-  maxInnerWidth: number,
-  minFontSize = 8.5
-): number {
+function computeFittedFontSize(ctx: CanvasRenderingContext2D, label: string, baseFontSize: number, maxInnerWidth: number, minFontSize = 8.5): number {
   ctx.font = makeFont(baseFontSize);
   const measuredWidth = ctx.measureText(label).width;
   if (measuredWidth <= maxInnerWidth || measuredWidth === 0) {
@@ -81,14 +74,7 @@ function computeFittedFontSize(
   return Math.max(minFontSize, Math.floor(baseFontSize * ratio * 2) / 2);
 }
 
-function traceRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number
-) {
+function traceRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, width, height, radius);
   ctx.closePath();
@@ -101,10 +87,9 @@ function traceCircle(ctx: CanvasRenderingContext2D, centerX: number, centerY: nu
 }
 
 /**
- * Pluggable shape strategies:
- * - 'square': fixed 26x26 rounded square with auto-fitted font for 3+ digit values
- * - 'rectangle': fixed 24px height, width expands dynamically based on rendered label width
- * - 'circle': fixed 28px diameter for uniform visual weight; auto-scales font to stay centered inside radius
+ * Pluggable shape strategies: - 'square': fixed 26x26 rounded square with auto-fitted font for 3+ digit values - 'rectangle': fixed 24px height,
+ * width expands dynamically based on rendered label width - 'circle': fixed 28px diameter for uniform visual weight; auto-scales font to stay
+ * centered inside radius
  */
 const SHAPE_STRATEGIES: Record<MarkerVariant, MarkerShapeStrategy> = {
   square: {
@@ -165,20 +150,53 @@ const SHAPE_STRATEGIES: Record<MarkerVariant, MarkerShapeStrategy> = {
 };
 
 export function buildMarkerIconId(opts: MarkerRenderOptions): string {
-  return `marker:${opts.variant}:${opts.theme}:${opts.isSelected ? '1' : '0'}:${opts.label}`;
+  const preset = opts.preset ?? 'default';
+  const colorToken = opts.bgColor ? opts.bgColor.replace('#', '').toLowerCase() : 'auto';
+  return `marker:${opts.variant}:${opts.theme}:${preset}:${colorToken}:${opts.isSelected ? '1' : '0'}:${opts.label}`;
 }
 
 export function parseMarkerIconId(iconId: string): MarkerRenderOptions | null {
   if (!iconId.startsWith('marker:')) return null;
   const parts = iconId.split(':');
   if (parts.length < 5) return null;
+
+  // Support 7-part (with preset + bgColor) icon IDs
+  if (parts.length >= 7 && isThemePreset(parts[3])) {
+    const [, variant, theme, preset, colorToken, selectedFlag, ...labelParts] = parts;
+    const validVariant: MarkerVariant = variant === 'circle' || variant === 'rectangle' || variant === 'square' ? variant : 'square';
+    const bgColor = colorToken && colorToken !== 'auto' && /^[0-9a-f]{6}$/i.test(colorToken) ? `#${colorToken}` : undefined;
+
+    return {
+      variant: validVariant,
+      theme: theme === 'dark' ? 'dark' : 'light',
+      preset,
+      bgColor,
+      isSelected: selectedFlag === '1',
+      label: labelParts.join(':'),
+    };
+  }
+
+  // Legacy 6-part (with preset)
+  if (parts.length >= 6 && isThemePreset(parts[3])) {
+    const [, variant, theme, preset, selectedFlag, ...labelParts] = parts;
+    const validVariant: MarkerVariant = variant === 'circle' || variant === 'rectangle' || variant === 'square' ? variant : 'square';
+
+    return {
+      variant: validVariant,
+      theme: theme === 'dark' ? 'dark' : 'light',
+      preset,
+      isSelected: selectedFlag === '1',
+      label: labelParts.join(':'),
+    };
+  }
+
   const [, variant, theme, selectedFlag, ...labelParts] = parts;
-  const validVariant: MarkerVariant =
-    variant === 'circle' || variant === 'rectangle' || variant === 'square' ? variant : 'square';
+  const validVariant: MarkerVariant = variant === 'circle' || variant === 'rectangle' || variant === 'square' ? variant : 'square';
 
   return {
     variant: validVariant,
     theme: theme === 'dark' ? 'dark' : 'light',
+    preset: 'default',
     isSelected: selectedFlag === '1',
     label: labelParts.join(':'),
   };
@@ -217,38 +235,30 @@ export function renderMarkerImage(opts: MarkerRenderOptions): CachedMarkerImage 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  const isDark = opts.theme === 'dark';
+  const palette = getThemeDefinition(opts.preset ?? 'default').marker[opts.theme];
   const boxX = ringPadding;
   const boxY = ringPadding;
+  const hasCustomColor = Boolean(opts.bgColor);
 
   if (opts.isSelected) {
     strategy.traceHaloPath(ctx, logicalWidth, logicalHeight);
-    ctx.fillStyle = isDark ? 'rgba(96, 165, 250, 0.25)' : 'rgba(59, 130, 246, 0.22)';
+    ctx.fillStyle = hasCustomColor ? `${opts.bgColor}44` : palette.halo;
     ctx.fill();
   }
 
   strategy.traceBodyPath(ctx, boxX, boxY, boxWidth, boxHeight);
-  if (opts.isSelected) {
-    ctx.fillStyle = isDark ? 'rgba(30, 64, 175, 0.96)' : 'rgba(191, 219, 254, 0.98)';
-  } else {
-    ctx.fillStyle = isDark ? 'rgba(23, 37, 84, 0.88)' : 'rgba(239, 246, 255, 0.94)';
-  }
+  ctx.fillStyle = hasCustomColor ? opts.bgColor! : opts.isSelected ? palette.bgSelected : palette.bg;
   ctx.fill();
 
-  if (opts.isSelected) {
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = isDark ? '#60a5fa' : '#3b82f6';
-  } else {
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = isDark ? 'rgba(59, 130, 246, 0.55)' : '#93c5fd';
-  }
+  ctx.lineWidth = opts.isSelected ? 2 : 1;
+  ctx.strokeStyle = hasCustomColor ? getMarkerBorderColor(opts.bgColor!, opts.isSelected) : opts.isSelected ? palette.borderSelected : palette.border;
   ctx.stroke();
 
   // High-definition text centered on physical pixel grid
   ctx.font = makeFont(fontSize);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = isDark ? '#eff6ff' : '#0f172a';
+  ctx.fillStyle = hasCustomColor ? getContrastTextColor(opts.bgColor!) : palette.text;
 
   const textMetrics = ctx.measureText(opts.label);
   const ascent = textMetrics.actualBoundingBoxAscent || fontSize * 0.72;

@@ -2,14 +2,15 @@ import { Layer, NavigationControl, Source } from '@vis.gl/react-maplibre';
 import { ExternalLink } from 'lucide-react';
 import { useMemo } from 'react';
 import { MapWrapper } from '@/components/common/map-wrapper';
-import { useResolvedTheme } from '@/lib/trellis-theme';
+import { useActiveThemeDefinition } from '@/lib/trellis-theme';
 
 import type { StationMetadata } from '@/types/station-metadata';
 import type { FeatureCollection, Point } from 'geojson';
 import type { CircleLayerSpecification } from 'maplibre-gl';
 
 export const StationMap = ({ data }: { data: StationMetadata }) => {
-  const resolvedTheme = useResolvedTheme();
+  const { definition, resolvedMode } = useActiveThemeDefinition();
+  const markerPalette = definition.marker[resolvedMode];
   const station = data?.STATION?.[0];
   const lat = Number(station?.LATITUDE);
   const lon = Number(station?.LONGITUDE);
@@ -37,19 +38,17 @@ export const StationMap = ({ data }: { data: StationMetadata }) => {
     [hasCoords, lat, lon, station?.NAME, station?.STID]
   );
 
-  const isDark = resolvedTheme === 'dark';
-
   const haloLayer = useMemo<Omit<CircleLayerSpecification, 'source'>>(
     () => ({
       id: 'station-location-halo',
       type: 'circle',
       paint: {
         'circle-radius': 18,
-        'circle-color': isDark ? '#60a5fa' : '#3b82f6',
-        'circle-opacity': isDark ? 0.24 : 0.2,
+        'circle-color': markerPalette.dot,
+        'circle-opacity': resolvedMode === 'dark' ? 0.24 : 0.2,
       },
     }),
-    [isDark]
+    [markerPalette.dot, resolvedMode]
   );
 
   const dotLayer = useMemo<Omit<CircleLayerSpecification, 'source'>>(
@@ -58,12 +57,12 @@ export const StationMap = ({ data }: { data: StationMetadata }) => {
       type: 'circle',
       paint: {
         'circle-radius': 7,
-        'circle-color': isDark ? '#60a5fa' : '#2563eb',
+        'circle-color': markerPalette.dot,
         'circle-stroke-width': 2.5,
-        'circle-stroke-color': isDark ? '#171717' : '#ffffff',
+        'circle-stroke-color': markerPalette.dotStroke,
       },
     }),
-    [isDark]
+    [markerPalette.dot, markerPalette.dotStroke]
   );
 
   if (!hasCoords) {

@@ -170,12 +170,9 @@ export const VariableSelector = () => {
                         )}
                       >
                         <span className='flex size-5 shrink-0 items-center justify-center text-muted-foreground'>{getVariableIcon(item.key)}</span>
-                        <div className='min-w-0 flex-1'>
-                          <p className='truncate text-foreground'>{item.label}</p>
-                          <p className='truncate font-mono text-[10px] text-muted-foreground'>
-                            {item.key}
-                            {item.unit ? ` · ${item.unit}` : ''}
-                          </p>
+                        <div className='flex min-w-0 flex-1 items-center justify-between gap-2'>
+                          <span className='truncate text-foreground'>{item.label}</span>
+                          {item.unit && <span className='shrink-0 text-[10px] text-muted-foreground'>{item.unit}</span>}
                         </div>
                         {isSelected && <Check className='size-3.5 shrink-0 text-blue-600 dark:text-blue-400' />}
                       </button>

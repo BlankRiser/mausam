@@ -1,7 +1,7 @@
 import { Layer, Source, useMap } from '@vis.gl/react-maplibre';
 import { useEffect, useMemo } from 'react';
 import { useTheme } from '@/hooks/use-theme';
-import { MarkerVariant, ResolvedTheme } from '@/lib/canvas-utils';
+import { MarkerVariant } from '@/lib/canvas-utils';
 import {
   buildMarkerGeoJson,
   buildMarkerLookup,
@@ -34,23 +34,15 @@ export function MarkerLayer<T = unknown>({
 }: MarkerLayerProps<T>) {
   const maps = useMap();
   const mapRef = mapId ? maps[mapId] : (maps.current ?? maps.map);
-  const { theme } = useTheme();
-
-  const resolvedTheme: ResolvedTheme = useMemo(() => {
-    if (theme === 'dark' || theme === 'light') return theme;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    return 'light';
-  }, [theme]);
+  const { preset, resolvedMode } = useTheme();
 
   const itemById = useMemo(() => buildMarkerLookup(items), [items]);
 
   const layerStyle = useMemo(() => createMarkerSymbolLayerStyle(layerId), [layerId]);
 
   const { geojson, uniqueIconOptions } = useMemo(
-    () => buildMarkerGeoJson(items, variant, resolvedTheme, selectedId),
-    [items, variant, resolvedTheme, selectedId]
+    () => buildMarkerGeoJson(items, variant, resolvedMode, selectedId, preset),
+    [items, variant, resolvedMode, selectedId, preset]
   );
 
   useEffect(() => {

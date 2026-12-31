@@ -19,6 +19,7 @@ import { variableTimeseriesQueryOptions } from '@/api/query-factory';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getVariableIcon } from '@/data/variables';
+import { useActiveThemeDefinition } from '@/lib/trellis-theme';
 import { cn } from '@/lib/utils';
 import { useGlobalDataStore } from '@/store/global-data.store';
 
@@ -164,6 +165,8 @@ const LazyVariableSparkCard = ({ variable, label, selected }: { variable: keyof 
 
 const VariableSparkCard = ({ variable, label, selected }: { variable: keyof SensorVariables; label: string; selected: boolean }) => {
   const { stationId, latestData, stationTimezone, unitSystem, timeMode, selectVariable, focusInspector } = useStationContext();
+  const { definition, resolvedMode } = useActiveThemeDefinition();
+  const chartAccent = definition.chartAccent[resolvedMode];
 
   const rawUnit = latestData.UNITS?.[variable as string] ?? '';
   const unitMeta = useMemo(() => getDisplayUnitMeta(variable as string, rawUnit, unitSystem), [rawUnit, unitSystem, variable]);
@@ -280,9 +283,10 @@ const VariableSparkCard = ({ variable, label, selected }: { variable: keyof Sens
               <Area
                 type='monotone'
                 dataKey='value'
-                stroke='oklch(0.62 0.2 259)'
+                stroke={chartAccent}
                 strokeWidth={1.75}
-                fill='oklch(0.62 0.2 259 / 0.14)'
+                fill={chartAccent}
+                fillOpacity={0.14}
                 isAnimationActive={false}
               />
             </AreaChart>
