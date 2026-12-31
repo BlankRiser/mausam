@@ -29,6 +29,7 @@
   --input: oklch(0.922 0 0);
   /* --ring: oklch(0.708 0 0); */
   --ring: oklch(54.6% 0.245 262.881);
+  --accent-brand: oklch(54.6% 0.245 262.881);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -72,6 +73,7 @@
   --input: oklch(0.269 0 0);
   /* --ring: oklch(0.439 0 0); */
   --ring: oklch(62.3% 0.214 259.815);
+  --accent-brand: oklch(62.3% 0.214 259.815);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -85,6 +87,290 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.269 0 0);
   --sidebar-ring: oklch(0.439 0 0);
+}
+
+/* ==========================================================================
+   Dense-data readability theme presets (all preserve light + dark variants)
+   ========================================================================== */
+
+/* Flexoki — warm paper & ink (Steph Ango) */
+[data-theme='flexoki'] {
+  --background: #fffcf0;
+  --foreground: #100f0f;
+  --card: #fffcf0;
+  --card-foreground: #100f0f;
+  --popover: #fffcf0;
+  --popover-foreground: #100f0f;
+  --primary: #100f0f;
+  --primary-foreground: #fffcf0;
+  --secondary: #f2f0e5;
+  --secondary-foreground: #100f0f;
+  --muted: #f2f0e5;
+  --muted-foreground: #6f6e69;
+  --accent: #e6e4d9;
+  --accent-foreground: #100f0f;
+  --destructive: #af3029;
+  --destructive-foreground: #fffcf0;
+  --border: #cecdc3;
+  --input: #cecdc3;
+  --ring: #205ea6;
+  --accent-brand: #205ea6;
+  --chart-1: #205ea6;
+  --chart-2: #24837b;
+  --chart-3: #bc5215;
+  --chart-4: #66800b;
+  --chart-5: #5e409d;
+}
+[data-theme='flexoki'].dark {
+  --background: #100f0f;
+  --foreground: #cecdc3;
+  --card: #141312;
+  --card-foreground: #cecdc3;
+  --popover: #1c1b1a;
+  --popover-foreground: #cecdc3;
+  --primary: #cecdc3;
+  --primary-foreground: #100f0f;
+  --secondary: #1c1b1a;
+  --secondary-foreground: #cecdc3;
+  --muted: #1c1b1a;
+  --muted-foreground: #878580;
+  --accent: #282726;
+  --accent-foreground: #e6e4d9;
+  --destructive: #d14d41;
+  --destructive-foreground: #fffcf0;
+  --border: #343331;
+  --input: #343331;
+  --ring: #4385be;
+  --accent-brand: #4385be;
+  --chart-1: #4385be;
+  --chart-2: #3aa99f;
+  --chart-3: #da702c;
+  --chart-4: #879a39;
+  --chart-5: #8b7ec8;
+}
+
+/* Solarized — lab-tuned CIELAB (Ethan Schoonover) */
+[data-theme='solarized'] {
+  --background: #fdf6e3;
+  --foreground: #073642;
+  --card: #fdf6e3;
+  --card-foreground: #073642;
+  --popover: #fdf6e3;
+  --popover-foreground: #073642;
+  --primary: #073642;
+  --primary-foreground: #fdf6e3;
+  --secondary: #eee8d5;
+  --secondary-foreground: #073642;
+  --muted: #eee8d5;
+  --muted-foreground: #586e75;
+  --accent: #e4decb;
+  --accent-foreground: #002b36;
+  --destructive: #dc322f;
+  --destructive-foreground: #fdf6e3;
+  --border: #d3cbb7;
+  --input: #d3cbb7;
+  --ring: #268bd2;
+  --accent-brand: #268bd2;
+  --chart-1: #268bd2;
+  --chart-2: #2aa198;
+  --chart-3: #cb4b16;
+  --chart-4: #b58900;
+  --chart-5: #6c71c4;
+}
+[data-theme='solarized'].dark {
+  --background: #002b36;
+  --foreground: #eee8d5;
+  --card: #002b36;
+  --card-foreground: #eee8d5;
+  --popover: #073642;
+  --popover-foreground: #eee8d5;
+  --primary: #eee8d5;
+  --primary-foreground: #002b36;
+  --secondary: #073642;
+  --secondary-foreground: #eee8d5;
+  --muted: #073642;
+  --muted-foreground: #93a1a1;
+  --accent: #0f4452;
+  --accent-foreground: #fdf6e3;
+  --destructive: #dc322f;
+  --destructive-foreground: #fdf6e3;
+  --border: #1d4f5c;
+  --input: #1d4f5c;
+  --ring: #2aa198;
+  --accent-brand: #2aa198;
+  --chart-1: #2aa198;
+  --chart-2: #268bd2;
+  --chart-3: #cb4b16;
+  --chart-4: #b58900;
+  --chart-5: #6c71c4;
+}
+
+/* Slate — cool precision inspired by GitHub Primer */
+[data-theme='primer'] {
+  --background: #ffffff;
+  --foreground: #1f2328;
+  --card: #ffffff;
+  --card-foreground: #1f2328;
+  --popover: #ffffff;
+  --popover-foreground: #1f2328;
+  --primary: #1f2328;
+  --primary-foreground: #ffffff;
+  --secondary: #f6f8fa;
+  --secondary-foreground: #1f2328;
+  --muted: #f6f8fa;
+  --muted-foreground: #656d76;
+  --accent: #eaeef2;
+  --accent-foreground: #1f2328;
+  --destructive: #cf222e;
+  --destructive-foreground: #ffffff;
+  --border: #d0d7de;
+  --input: #d0d7de;
+  --ring: #0969da;
+  --accent-brand: #0969da;
+  --chart-1: #0969da;
+  --chart-2: #1a7f37;
+  --chart-3: #bf8700;
+  --chart-4: #8250df;
+  --chart-5: #cf222e;
+}
+[data-theme='primer'].dark {
+  --background: #0d1117;
+  --foreground: #e6edf3;
+  --card: #0d1117;
+  --card-foreground: #e6edf3;
+  --popover: #161b22;
+  --popover-foreground: #e6edf3;
+  --primary: #e6edf3;
+  --primary-foreground: #0d1117;
+  --secondary: #161b22;
+  --secondary-foreground: #e6edf3;
+  --muted: #161b22;
+  --muted-foreground: #8b949e;
+  --accent: #21262d;
+  --accent-foreground: #f0f6fc;
+  --destructive: #f85149;
+  --destructive-foreground: #ffffff;
+  --border: #30363d;
+  --input: #30363d;
+  --ring: #4493f8;
+  --accent-brand: #4493f8;
+  --chart-1: #4493f8;
+  --chart-2: #3fb950;
+  --chart-3: #d29922;
+  --chart-4: #a371f7;
+  --chart-5: #f85149;
+}
+
+/* Gruvbox — warm earthy low-glare */
+[data-theme='gruvbox'] {
+  --background: #fbf1c7;
+  --foreground: #3c3836;
+  --card: #fbf1c7;
+  --card-foreground: #3c3836;
+  --popover: #fbf1c7;
+  --popover-foreground: #3c3836;
+  --primary: #3c3836;
+  --primary-foreground: #fbf1c7;
+  --secondary: #f2e5bc;
+  --secondary-foreground: #3c3836;
+  --muted: #f2e5bc;
+  --muted-foreground: #665c54;
+  --accent: #ebdbb2;
+  --accent-foreground: #282828;
+  --destructive: #9d0006;
+  --destructive-foreground: #fbf1c7;
+  --border: #d5c4a1;
+  --input: #d5c4a1;
+  --ring: #076678;
+  --accent-brand: #076678;
+  --chart-1: #076678;
+  --chart-2: #79740e;
+  --chart-3: #af3a03;
+  --chart-4: #b57614;
+  --chart-5: #8f3f71;
+}
+[data-theme='gruvbox'].dark {
+  --background: #282828;
+  --foreground: #ebdbb2;
+  --card: #282828;
+  --card-foreground: #ebdbb2;
+  --popover: #32302f;
+  --popover-foreground: #ebdbb2;
+  --primary: #ebdbb2;
+  --primary-foreground: #282828;
+  --secondary: #32302f;
+  --secondary-foreground: #ebdbb2;
+  --muted: #32302f;
+  --muted-foreground: #a89984;
+  --accent: #3c3836;
+  --accent-foreground: #fbf1c7;
+  --destructive: #fb4934;
+  --destructive-foreground: #282828;
+  --border: #504945;
+  --input: #504945;
+  --ring: #d79921;
+  --accent-brand: #fabd2f;
+  --chart-1: #fabd2f;
+  --chart-2: #83a598;
+  --chart-3: #fe8019;
+  --chart-4: #b8bb26;
+  --chart-5: #d3869b;
+}
+
+/* High Contrast — sharp 7:1+ ink & borders */
+[data-theme='contrast'] {
+  --background: #ffffff;
+  --foreground: #0e1116;
+  --card: #ffffff;
+  --card-foreground: #0e1116;
+  --popover: #ffffff;
+  --popover-foreground: #0e1116;
+  --primary: #0e1116;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f3f6;
+  --secondary-foreground: #0e1116;
+  --muted: #f0f3f6;
+  --muted-foreground: #3a4149;
+  --accent: #dfe4ea;
+  --accent-foreground: #0e1116;
+  --destructive: #a0111f;
+  --destructive-foreground: #ffffff;
+  --border: #6e7781;
+  --input: #6e7781;
+  --ring: #0349b4;
+  --accent-brand: #0349b4;
+  --chart-1: #0349b4;
+  --chart-2: #055d20;
+  --chart-3: #744500;
+  --chart-4: #512598;
+  --chart-5: #a0111f;
+}
+[data-theme='contrast'].dark {
+  --background: #0a0c10;
+  --foreground: #ffffff;
+  --card: #0a0c10;
+  --card-foreground: #ffffff;
+  --popover: #171b23;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #0a0c10;
+  --secondary: #171b23;
+  --secondary-foreground: #ffffff;
+  --muted: #171b23;
+  --muted-foreground: #c9d1d9;
+  --accent: #272d38;
+  --accent-foreground: #ffffff;
+  --destructive: #ff6a69;
+  --destructive-foreground: #0a0c10;
+  --border: #7a828e;
+  --input: #7a828e;
+  --ring: #71b7ff;
+  --accent-brand: #71b7ff;
+  --chart-1: #71b7ff;
+  --chart-2: #26cd4d;
+  --chart-3: #f0b72f;
+  --chart-4: #b78aff;
+  --chart-5: #ff6a69;
 }
 
 @theme inline {
