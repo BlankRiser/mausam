@@ -11,6 +11,7 @@ import { StationIndexPage } from '@/pages/station/features/choose-station';
 import { StationDetailsPage } from '@/pages/station/station';
 import { useKeysStore } from '@/store/env-keys.store';
 import { useGlobalDataStore } from '@/store/global-data.store';
+import { buildSynopticUnitsParam, usePreferencesStore } from '@/store/preferences.store';
 import { SensorVariables } from '@/types/station';
 
 export const tokenValidationLayoutRoute = createRoute({
@@ -87,9 +88,12 @@ export const stationRoute = createRoute({
       })
     );
 
+    const { unitSystem, customUnits } = usePreferencesStore.getState();
+
     void context.queryClient.ensureQueryData(
       stationLatestQueryOptions({
         stid: stationId,
+        units: buildSynopticUnitsParam(unitSystem, customUnits),
       })
     );
   },

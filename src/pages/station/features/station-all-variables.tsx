@@ -164,18 +164,23 @@ const LazyVariableSparkCard = ({ variable, label, selected }: { variable: keyof 
 };
 
 const VariableSparkCard = ({ variable, label, selected }: { variable: keyof SensorVariables; label: string; selected: boolean }) => {
-  const { stationId, latestData, stationTimezone, unitSystem, timeMode, selectVariable, focusInspector } = useStationContext();
+  const { stationId, latestData, stationTimezone, unitSystem, customUnits, unitsParam, timeMode, selectVariable, focusInspector } =
+    useStationContext();
   const { definition, resolvedMode } = useActiveThemeDefinition();
   const chartAccent = definition.chartAccent[resolvedMode];
 
   const rawUnit = latestData.UNITS?.[variable as string] ?? '';
-  const unitMeta = useMemo(() => getDisplayUnitMeta(variable as string, rawUnit, unitSystem), [rawUnit, unitSystem, variable]);
+  const unitMeta = useMemo(
+    () => getDisplayUnitMeta(variable as string, rawUnit, unitSystem, customUnits),
+    [customUnits, rawUnit, unitSystem, variable]
+  );
   const tzLabel = getTimezoneLabel(stationTimezone, timeMode);
 
   const { data, isPending } = useQuery(
     variableTimeseriesQueryOptions({
       stid: stationId,
       vars: [variable as string],
+      units: unitsParam,
     })
   );
 

@@ -6,17 +6,17 @@ import { formatElevation, formatStationTime } from './station-utils';
 import { Badge } from '@/components/ui/badge';
 
 export const StationMetadataPanel = () => {
-  const { stationId, metadataStation, latestData, stationTimezone, timeMode, unitSystem } = useStationContext();
+  const { stationId, metadataStation, latestData, stationTimezone, timeMode, unitSystem, customUnits } = useStationContext();
   const latestStation = latestData.STATION?.[0];
 
   const elevUnit = metadataStation?.UNITS?.elevation ?? latestStation?.UNITS?.elevation ?? 'm';
   const elev = useMemo(
-    () => formatElevation(metadataStation?.ELEVATION ?? latestStation?.ELEVATION, elevUnit, unitSystem),
-    [elevUnit, latestStation?.ELEVATION, metadataStation?.ELEVATION, unitSystem]
+    () => formatElevation(metadataStation?.ELEVATION ?? latestStation?.ELEVATION, elevUnit, unitSystem, customUnits),
+    [customUnits, elevUnit, latestStation?.ELEVATION, metadataStation?.ELEVATION, unitSystem]
   );
   const elevDem = useMemo(
-    () => formatElevation(metadataStation?.ELEV_DEM ?? latestStation?.ELEV_DEM, elevUnit, unitSystem),
-    [elevUnit, latestStation?.ELEV_DEM, metadataStation?.ELEV_DEM, unitSystem]
+    () => formatElevation(metadataStation?.ELEV_DEM ?? latestStation?.ELEV_DEM, elevUnit, unitSystem, customUnits),
+    [customUnits, elevUnit, latestStation?.ELEV_DEM, metadataStation?.ELEV_DEM, unitSystem]
   );
 
   const networkId = metadataStation?.MNET_ID ?? latestStation?.MNET_ID;

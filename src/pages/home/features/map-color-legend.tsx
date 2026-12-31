@@ -4,6 +4,8 @@ import { useActiveThemeDefinition } from '@/lib/trellis-theme';
 import { evaluateScaleColor, formatScaleTickLabel, getScaleLut, normalizeValueToCanonical, type WeatherColorScale } from '@/lib/weather-color-scales';
 import { degToCardinal, formatNumericValue, getDisplayUnitMeta, type UnitSystem } from '@/pages/station/features/station-utils';
 
+import type { CustomUnitsConfig } from '@/store/preferences.store';
+
 interface HoverReadout {
   ratio: number; // 0..1
   primary: string;
@@ -20,6 +22,7 @@ export const MapColorLegend = ({
   variableName,
   rawUnit,
   unitSystem,
+  customUnits,
   selectedValue,
 }: {
   scale: WeatherColorScale;
@@ -27,6 +30,7 @@ export const MapColorLegend = ({
   variableName: string;
   rawUnit?: string;
   unitSystem: UnitSystem;
+  customUnits?: CustomUnitsConfig;
   selectedValue?: number | null;
 }) => {
   const { resolvedMode } = useActiveThemeDefinition();
@@ -38,8 +42,8 @@ export const MapColorLegend = ({
   const [hover, setHover] = useState<HoverReadout | null>(null);
 
   const displayMeta = useMemo(
-    () => getDisplayUnitMeta(variableKey, rawUnit || scale.canonicalUnit, unitSystem),
-    [rawUnit, scale.canonicalUnit, unitSystem, variableKey]
+    () => getDisplayUnitMeta(variableKey, rawUnit || scale.canonicalUnit, unitSystem, customUnits),
+    [customUnits, rawUnit, scale.canonicalUnit, unitSystem, variableKey]
   );
 
   const selectedPosition = useMemo(() => {
@@ -184,8 +188,8 @@ export const MapColorLegend = ({
       if (scale.kind === 'bucket') {
         const idx = Math.min(scale.buckets.length - 1, Math.floor(ratio * scale.buckets.length));
         const bucket = scale.buckets[idx];
-        const minStr = Number.isFinite(bucket.min) ? formatScaleTickLabel(bucket.min, variableKey, scale, unitSystem) : '';
-        const maxStr = Number.isFinite(bucket.max) ? formatScaleTickLabel(bucket.max, variableKey, scale, unitSystem) : '';
+        const minStr = Number.isFinite(bucket.min) ? formatScaleTickLabel(bucket.min, variableKey, scale, unitSystem, customUnits) : '';
+        const maxStr = Number.isFinite(bucket.max) ? formatScaleTickLabel(bucket.max, variableKey, scale, unitSystem, customUnits) : '';
         const rangeLabel = minStr && maxStr ? `${minStr}–${maxStr}` : minStr ? `≥ ${minStr}` : `< ${maxStr}`;
         setHover({
           ratio,
@@ -208,13 +212,13 @@ export const MapColorLegend = ({
         return;
       }
 
-      const formatted = formatScaleTickLabel(canonicalVal, variableKey, scale, unitSystem);
+      const formatted = formatScaleTickLabel(canonicalVal, variableKey, scale, unitSystem, customUnits);
       setHover({
         ratio,
         primary: `${formatted}${displayMeta.unit ? ` ${displayMeta.unit}` : ''}`,
       });
     },
-    [displayMeta.unit, scale, unitSystem, variableKey]
+    [customUnits, displayMeta.unit, scale, unitSystem, variableKey]
   );
 
   const unitLabel = displayMeta.unit;
@@ -300,9 +304,9 @@ export const MapColorLegend = ({
         >
           {scale.buckets.map((bucket) => {
             const labelTop = Number.isFinite(bucket.max)
-              ? formatScaleTickLabel(bucket.max, variableKey, scale, unitSystem)
+              ? formatScaleTickLabel(bucket.max, variableKey, scale, unitSystem, customUnits)
               : Number.isFinite(bucket.min)
-                ? `${formatScaleTickLabel(bucket.min, variableKey, scale, unitSystem)}+`
+                ? `${formatScaleTickLabel(bucket.min, variableKey, scale, unitSystem, customUnits)}+`
                 : '';
             const isSelectedBucket =
               selectedValue !== null &&
@@ -330,7 +334,7 @@ export const MapColorLegend = ({
       ) : (
         <div className='mt-1 flex items-center justify-between text-[10px] text-muted-foreground tabular-nums'>
           {scale.ticks.map((tick, idx) => (
-            <span key={`${tick}-${idx}`}>{formatScaleTickLabel(tick, variableKey, scale, unitSystem)}</span>
+            <span key={`${tick}-${idx}`}>{formatScaleTickLabel(tick, variableKey, scale, unitSystem, customUnits)}</span>
           ))}
         </div>
       )}

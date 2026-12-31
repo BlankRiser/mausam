@@ -8,6 +8,7 @@ import { StationMarker } from './station-marker';
 import { VariableSelector } from './variable-selector';
 import { GlobalErrorBoundary } from '@/components/common/GlobalErrorBoundary';
 import { MapWrapper } from '@/components/common/map-wrapper';
+import { UnitSwitcher } from '@/components/common/unit-switcher';
 import { getVariableIcon } from '@/data/variables';
 import { getSensorVariableDetails } from '@/lib/layer-utils';
 import { cn } from '@/lib/utils';
@@ -33,14 +34,17 @@ export const MapContainer = ({
   const currentStation = useCurrentState((s) => s.currentStation);
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
   const unitSystem = usePreferencesStore((s) => s.unitSystem);
-  const setUnitSystem = usePreferencesStore((s) => s.setUnitSystem);
+  const customUnits = usePreferencesStore((s) => s.customUnits);
   const timeMode = usePreferencesStore((s) => s.timeMode);
   const setTimeMode = usePreferencesStore((s) => s.setTimeMode);
 
   const stations = data?.STATION;
   const stationCount = stations?.length ?? 0;
   const rawUnit = data?.UNITS?.[currentVariable] ?? variableLabels?.[currentVariable]?.unit ?? '';
-  const unitMeta = useMemo(() => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem), [currentVariable, rawUnit, unitSystem]);
+  const unitMeta = useMemo(
+    () => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem, customUnits),
+    [currentVariable, customUnits, rawUnit, unitSystem]
+  );
   const variableName = variableLabels?.[currentVariable]?.long_name ?? currentVariable;
 
   // Build canonical color scale once per variable/data change (unit-invariant!)
@@ -112,38 +116,14 @@ export const MapContainer = ({
             variableName={variableName}
             rawUnit={rawUnit}
             unitSystem={unitSystem}
+            customUnits={customUnits}
             selectedValue={selectedStationValue}
           />
         </div>
 
         {/* Top-right compact unit / time / refresh controls */}
         <div className='pointer-events-auto absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5'>
-          <div
-            role='group'
-            aria-label='Unit system'
-            className='inline-flex h-7 items-center rounded-md border border-border bg-card/92 p-0.5 text-[11px] shadow-sm backdrop-blur-md'
-          >
-            <button
-              type='button'
-              onClick={() => setUnitSystem('metric')}
-              className={cn(
-                'cursor-pointer rounded-[4px] px-2 py-0.5 font-medium transition-colors',
-                unitSystem === 'metric' ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              Metric
-            </button>
-            <button
-              type='button'
-              onClick={() => setUnitSystem('imperial')}
-              className={cn(
-                'cursor-pointer rounded-[4px] px-2 py-0.5 font-medium transition-colors',
-                unitSystem === 'imperial' ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              Imperial
-            </button>
-          </div>
+          <UnitSwitcher variant='map' />
 
           <div
             role='group'

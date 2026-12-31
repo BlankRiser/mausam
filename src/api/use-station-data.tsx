@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { API } from './constants';
 import { useKy } from '@/providers/ky-provider';
 import { useKeysStore } from '@/store/env-keys.store';
+import { buildSynopticUnitsParam, usePreferencesStore } from '@/store/preferences.store';
 import { useCurrentState } from '@/store/station.store';
 import { LatestStationResponse } from '@/types/station';
 
@@ -22,11 +23,14 @@ export const useStationMetadata = () => {
   }, [map]);
 
   const { currentVariable } = useCurrentState();
+  const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const customUnits = usePreferencesStore((s) => s.customUnits);
+  const unitsParam = buildSynopticUnitsParam(unitSystem, customUnits);
   const controller = new AbortController();
 
   const reactQuery = useQuery({
     enabled: !!map,
-    queryKey: ['latest', map, currentVariable],
+    queryKey: ['latest', map, currentVariable, unitsParam],
     placeholderData: (data) => data,
     queryFn: async () => {
       const boundingBox = getBoundingBox();
@@ -52,7 +56,7 @@ export const useStationMetadata = () => {
             vars: currentVariable as string,
             obtimezone: 'utc',
             complete: 1,
-            units: 'temp|c,speed|kph,pres|mb,height|m,precip|mm,alti|pa',
+            units: unitsParam,
             status: 'active',
             token: useKeysStore.getState().synopticToken,
           },

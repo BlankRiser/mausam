@@ -26,20 +26,21 @@ import {
   getDisplayUnitMeta,
   getSensorKeysForVariable,
   getTimezoneLabel,
-  getVariableCategory,
   humanizeVariableKey,
   isCloudLayerObject,
   isNumericValue,
 } from './station-utils';
+import { VariablePercentilesSection } from './variable-percentiles-section';
+import { VariableStatisticsSection } from './variable-statistics-section';
 import { variableTimeseriesQueryOptions } from '@/api/query-factory';
 import { Compass } from '@/components/charts/compass';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getVariableIcon } from '@/data/variables';
 import { useActiveThemeDefinition } from '@/lib/trellis-theme';
 import { cn } from '@/lib/utils';
 import { useGlobalDataStore } from '@/store/global-data.store';
+import { isPercentileSupportedVariable } from '@/types/station-analytics';
 
 import type { LatestStationResponse, SensorVariables } from '@/types/station';
 
@@ -58,7 +59,8 @@ interface NonNumericPoint {
 }
 
 export const StationVariableInspector = () => {
-  const { stationId, latestData, stationTimezone, unitSystem, timeMode, selectedVariable, selectedSensor, selectVariable } = useStationContext();
+  const { stationId, latestData, stationTimezone, unitSystem, customUnits, unitsParam, timeMode, selectedVariable, selectedSensor, selectVariable } =
+    useStationContext();
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
   const { definition, resolvedMode } = useActiveThemeDefinition();
   const chartAccent = definition.chartAccent[resolvedMode];
@@ -71,9 +73,11 @@ export const StationVariableInspector = () => {
   }, [selectedSensor, sensorKeys]);
 
   const rawUnit = latestData.UNITS?.[selectedVariable] ?? variableLabels?.[selectedVariable]?.unit ?? '';
-  const unitMeta = useMemo(() => getDisplayUnitMeta(selectedVariable, rawUnit, unitSystem), [rawUnit, selectedVariable, unitSystem]);
+  const unitMeta = useMemo(
+    () => getDisplayUnitMeta(selectedVariable, rawUnit, unitSystem, customUnits),
+    [customUnits, rawUnit, selectedVariable, unitSystem]
+  );
   const label = variableLabels?.[selectedVariable]?.long_name ?? humanizeVariableKey(selectedVariable || 'Variable');
-  const category = getVariableCategory(selectedVariable || '');
   const tzLabel = getTimezoneLabel(stationTimezone, timeMode);
 
   const {
@@ -84,6 +88,7 @@ export const StationVariableInspector = () => {
     ...variableTimeseriesQueryOptions({
       stid: stationId,
       vars: selectedVariable ? [selectedVariable] : [],
+      units: unitsParam,
     }),
     enabled: Boolean(stationId && selectedVariable),
   });
@@ -173,21 +178,12 @@ export const StationVariableInspector = () => {
       <div className='shrink-0 border-b border-border px-4 py-3'>
         <div className='flex flex-wrap items-start justify-between gap-2'>
           <div className='flex min-w-0 items-center gap-2.5'>
-            <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400'>
+            <span className='flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/70 text-foreground'>
               {getVariableIcon(selectedVariable)}
             </span>
             <div className='min-w-0'>
-              <div className='flex flex-wrap items-center gap-2'>
-                <h2 className='truncate text-sm font-semibold text-foreground sm:text-base'>{label}</h2>
-                <Badge variant='secondary' appearance='light' size='xs'>
-                  {category}
-                </Badge>
-              </div>
-              <p className='truncate font-mono text-[11px] text-muted-foreground'>
-                {activeSensorKey || selectedVariable}
-                {unitMeta.unit ? ` · ${unitMeta.unit}` : ''}
-                {` · ${tzLabel}`}
-              </p>
+              <h2 className='truncate text-sm font-semibold text-foreground sm:text-base'>{label}</h2>
+              <p className='truncate text-[11px] text-muted-foreground'>{unitMeta.unit ? `${unitMeta.unit} · ${tzLabel}` : tzLabel}</p>
             </div>
           </div>
 
@@ -597,6 +593,29 @@ export const StationVariableInspector = () => {
             </div>
           )}
         </section>
+
+        {/* Historical Statistics (daily 30d / monthly 1y) */}
+        {!isMostlyNonNumeric && (
+          <VariableStatisticsSection
+            stationId={stationId}
+            variable={selectedVariable}
+            preferredSensorKey={activeSensorKey}
+            unitMeta={unitMeta}
+            stationTimezone={stationTimezone}
+            timeMode={timeMode}
+          />
+        )}
+
+        {/* Historical Percentiles (air_temp, wind_speed, wind_gust only) */}
+        {isPercentileSupportedVariable(selectedVariable) && (
+          <VariablePercentilesSection
+            stationId={stationId}
+            variable={selectedVariable}
+            preferredSensorKey={activeSensorKey}
+            unitMeta={unitMeta}
+            latestValue={latestNumeric ?? stats?.last.value ?? null}
+          />
+        )}
       </div>
     </div>
   );

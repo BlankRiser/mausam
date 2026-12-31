@@ -22,6 +22,7 @@ export const NetworkStationsTable = () => {
   const searchParams = networkRoute.useSearch();
   const navigate = useNavigate({ from: '/networks/$networkId' });
   const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const customUnits = usePreferencesStore((s) => s.customUnits);
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
 
   const { data } = useSuspenseQuery(
@@ -86,8 +87,8 @@ export const NetworkStationsTable = () => {
 
   const elevHeaderUnit = useMemo(() => {
     const raw = allStations[0]?.UNITS?.elevation ?? 'm';
-    return getDisplayUnitMeta('elevation', raw, unitSystem).unit || 'm';
-  }, [allStations, unitSystem]);
+    return getDisplayUnitMeta('elevation', raw, unitSystem, customUnits).unit || 'm';
+  }, [allStations, customUnits, unitSystem]);
 
   const columns = useMemo<ColumnDef<MetadataStation>[]>(
     () => [
@@ -144,12 +145,12 @@ export const NetworkStationsTable = () => {
         accessorFn: (row) => {
           const elev = Number(row.ELEVATION);
           if (!Number.isFinite(elev)) return Number.NEGATIVE_INFINITY;
-          const formatted = formatElevation(elev, row.UNITS?.elevation ?? 'm', unitSystem);
+          const formatted = formatElevation(elev, row.UNITS?.elevation ?? 'm', unitSystem, customUnits);
           return formatted?.value ?? Number.NEGATIVE_INFINITY;
         },
         header: ({ column }) => <SortableHeader label={`Elev (${elevHeaderUnit})`} column={column} align='right' />,
         cell: ({ row }) => {
-          const formatted = formatElevation(row.original.ELEVATION, row.original.UNITS?.elevation ?? 'm', unitSystem);
+          const formatted = formatElevation(row.original.ELEVATION, row.original.UNITS?.elevation ?? 'm', unitSystem, customUnits);
           if (!formatted) return <span className='block text-right text-xs text-muted-foreground/50'>—</span>;
           return <span className='block text-right text-xs font-medium text-foreground tabular-nums'>{formatNumericValue(formatted.value, 0)}</span>;
         },
@@ -227,7 +228,7 @@ export const NetworkStationsTable = () => {
         ),
       },
     ],
-    [elevHeaderUnit, unitSystem, variableLabels]
+    [customUnits, elevHeaderUnit, unitSystem, variableLabels]
   );
 
   const table = useReactTable({

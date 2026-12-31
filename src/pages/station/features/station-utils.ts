@@ -2,11 +2,12 @@ import { TZDate } from '@date-fns/tz';
 import { Conversion } from '@devhaven/unit-conversion';
 import { format, formatDistanceToNowStrict } from 'date-fns';
 
+import type { CustomUnitsConfig, UnitSystem } from '@/store/preferences.store';
 import type { LatestStationResponse, MinMax, Station } from '@/types/station';
 import type { MetadataStation } from '@/types/station-metadata';
 import type { VariableLabelItems } from '@/types/variables';
 
-export type UnitSystem = 'metric' | 'imperial';
+export type { UnitSystem };
 export type TimeMode = 'local' | 'utc';
 
 export type VariableCategory =
@@ -91,10 +92,13 @@ export const getPrecisionForUnit = (variable: string, displayUnit: string): numb
 
   if (unit === '%' || unit === '°' || unit === 'deg' || key.includes('direction')) return 0;
   if (unit === 'w/m²' || unit === 'w/m**2') return 0;
+  if (unit === 'pa') return 0;
   if (unit === 'inhg') return 2;
   if (unit === 'hpa' || unit === 'mb' || unit === 'kpa') return 1;
+  if (unit === 'cm') return 1;
   if (unit === 'in' && key.includes('precip')) return 2;
   if (unit === 'mm' && key.includes('precip')) return 2;
+  if (unit === 'gm') return 1;
   if (key.includes('temp') || key.includes('tmp') || key.includes('dew') || key.includes('heat') || key.includes('chill')) {
     return 1;
   }
@@ -117,146 +121,224 @@ const normalizeRawUnit = (rawUnit?: string): string => {
   return rawUnit.trim().toLowerCase();
 };
 
-export const getDisplayUnitMeta = (variable: string, rawUnit: string | undefined, unitSystem: UnitSystem): ConvertedUnitMeta => {
+const toCelsius = (v: number, from: 'c' | 'f' | 'k'): number => {
+  if (from === 'c') return v;
+  if (from === 'f') return Number(unitConverter.value(v).from('fahrenheit').to('celsius').value);
+  return v - 273.15;
+};
+
+const fromCelsius = (v: number, to: 'c' | 'f' | 'k'): number => {
+  if (to === 'c') return v;
+  if (to === 'f') return Number(unitConverter.value(v).from('celsius').to('fahrenheit').value);
+  return v + 273.15;
+};
+
+const toMps = (v: number, from: 'mps' | 'mph' | 'kph' | 'kts'): number => {
+  if (from === 'mps') return v;
+  if (from === 'kph') return v / 3.6;
+  if (from === 'mph') return v / 2.23693629;
+  return v * 0.514444444;
+};
+
+const fromMps = (v: number, to: 'mps' | 'mph' | 'kph' | 'kts'): number => {
+  if (to === 'mps') return v;
+  if (to === 'kph') return v * 3.6;
+  if (to === 'mph') return v * 2.23693629;
+  return v / 0.514444444;
+};
+
+const toMillibars = (v: number, from: 'pa' | 'mb' | 'inhg'): number => {
+  if (from === 'mb') return v;
+  if (from === 'pa') return v / 100;
+  return v / 0.0295299831;
+};
+
+const fromMillibars = (v: number, to: 'pa' | 'mb' | 'inhg'): number => {
+  if (to === 'mb') return v;
+  if (to === 'pa') return v * 100;
+  return v * 0.0295299831;
+};
+
+const toMillimeters = (v: number, from: 'mm' | 'cm' | 'm' | 'ft' | 'in' | 'km' | 'mi'): number => {
+  switch (from) {
+    case 'mm':
+      return v;
+    case 'cm':
+      return v * 10;
+    case 'm':
+      return v * 1000;
+    case 'ft':
+      return v * 304.8;
+    case 'in':
+      return v * 25.4;
+    case 'km':
+      return v * 1_000_000;
+    case 'mi':
+      return v * 1_609_344;
+  }
+};
+
+const fromMillimeters = (v: number, to: 'mm' | 'cm' | 'm' | 'ft' | 'in' | 'km' | 'mi'): number => {
+  switch (to) {
+    case 'mm':
+      return v;
+    case 'cm':
+      return v / 10;
+    case 'm':
+      return v / 1000;
+    case 'ft':
+      return v / 304.8;
+    case 'in':
+      return v / 25.4;
+    case 'km':
+      return v / 1_000_000;
+    case 'mi':
+      return v / 1_609_344;
+  }
+};
+
+const TEMP_LABELS: Record<'c' | 'f' | 'k', string> = { c: '°C', f: '°F', k: 'K' };
+const SPEED_LABELS: Record<'mps' | 'mph' | 'kph' | 'kts', string> = { mps: 'm/s', mph: 'mph', kph: 'km/h', kts: 'kts' };
+const PRES_LABELS: Record<'pa' | 'mb' | 'inhg', string> = { pa: 'Pa', mb: 'mb', inhg: 'inHg' };
+
+export const getDisplayUnitMeta = (
+  variable: string,
+  rawUnit: string | undefined,
+  unitSystem: UnitSystem,
+  customUnits?: CustomUnitsConfig
+): ConvertedUnitMeta => {
   const raw = rawUnit?.trim() ?? '';
   const lower = normalizeRawUnit(raw);
+  const varKey = variable.toLowerCase();
 
   if (!raw || lower === 'text' || lower === 'code' || lower === 'n/a' || lower === 'none') {
     return { unit: '', convert: (v) => v, decimals: 2 };
   }
 
-  // Temperature
-  if (lower === 'celsius' || lower === 'c' || lower === '°c') {
-    if (unitSystem === 'imperial') {
-      return {
-        unit: '°F',
-        convert: (v) => Number(unitConverter.value(v).from('celsius').to('fahrenheit').value),
-        decimals: 1,
-      };
-    }
-    return { unit: '°C', convert: (v) => v, decimals: 1 };
-  }
-  if (lower === 'fahrenheit' || lower === 'f' || lower === '°f') {
-    if (unitSystem === 'metric') {
-      return {
-        unit: '°C',
-        convert: (v) => Number(unitConverter.value(v).from('fahrenheit').to('celsius').value),
-        decimals: 1,
-      };
-    }
-    return { unit: '°F', convert: (v) => v, decimals: 1 };
-  }
+  // Temperature (c, f, k)
+  let rawTemp: 'c' | 'f' | 'k' | null = null;
+  if (lower === 'celsius' || lower === 'c' || lower === '°c') rawTemp = 'c';
+  else if (lower === 'fahrenheit' || lower === 'f' || lower === '°f') rawTemp = 'f';
+  else if (lower === 'kelvin' || lower === 'k' || lower === '°k') rawTemp = 'k';
 
-  // Speed
-  if (lower === 'kph' || lower === 'km/h' || lower === 'kmh') {
-    if (unitSystem === 'imperial') {
-      return { unit: 'mph', convert: (v) => v * 0.621371192, decimals: 1 };
-    }
-    return { unit: 'km/h', convert: (v) => v, decimals: 1 };
-  }
-  if (lower === 'm/s' || lower === 'meters/second' || lower === 'mps') {
-    if (unitSystem === 'imperial') {
-      return { unit: 'mph', convert: (v) => v * 2.23693629, decimals: 1 };
-    }
-    return { unit: 'km/h', convert: (v) => v * 3.6, decimals: 1 };
-  }
-  if (lower === 'mph' || lower === 'mi/h') {
-    if (unitSystem === 'metric') {
-      return { unit: 'km/h', convert: (v) => v / 0.621371192, decimals: 1 };
-    }
-    return { unit: 'mph', convert: (v) => v, decimals: 1 };
-  }
-  if (lower === 'kts' || lower === 'knots' || lower === 'kt') {
-    if (unitSystem === 'imperial') {
-      return { unit: 'mph', convert: (v) => v * 1.15077945, decimals: 1 };
-    }
-    return { unit: 'km/h', convert: (v) => v * 1.852, decimals: 1 };
-  }
-
-  // Pressure / Altimeter
-  if (lower === 'pascals' || lower === 'pascal' || lower === 'pa') {
-    if (unitSystem === 'imperial') {
-      return { unit: 'inHg', convert: (v) => (v / 100) * 0.0295299831, decimals: 2 };
+  if (rawTemp) {
+    const targetTemp: 'c' | 'f' | 'k' = unitSystem === 'imperial' ? 'f' : unitSystem === 'metric' ? 'c' : customUnits ? customUnits.temp : rawTemp;
+    if (targetTemp === rawTemp) {
+      return { unit: TEMP_LABELS[targetTemp], convert: (v) => v, decimals: 1 };
     }
     return {
-      unit: 'hPa',
-      convert: (v) => Number(unitConverter.value(v).from('pascal').to('kilopascal').value) * 10,
+      unit: TEMP_LABELS[targetTemp],
+      convert: (v) => fromCelsius(toCelsius(v, rawTemp), targetTemp),
       decimals: 1,
     };
   }
-  if (lower === 'millibars' || lower === 'millibar' || lower === 'mb' || lower === 'hpa' || lower === 'hectopascals') {
-    if (unitSystem === 'imperial') {
-      return { unit: 'inHg', convert: (v) => v * 0.0295299831, decimals: 2 };
+
+  // Speed (mps, mph, kph, kts)
+  let rawSpeed: 'mps' | 'mph' | 'kph' | 'kts' | null = null;
+  if (lower === 'kph' || lower === 'km/h' || lower === 'kmh') rawSpeed = 'kph';
+  else if (lower === 'm/s' || lower === 'meters/second' || lower === 'mps') rawSpeed = 'mps';
+  else if (lower === 'mph' || lower === 'mi/h') rawSpeed = 'mph';
+  else if (lower === 'kts' || lower === 'knots' || lower === 'kt') rawSpeed = 'kts';
+
+  if (rawSpeed) {
+    const targetSpeed: 'mps' | 'mph' | 'kph' | 'kts' =
+      unitSystem === 'imperial' ? 'mph' : unitSystem === 'metric' ? 'kph' : customUnits ? customUnits.speed : rawSpeed;
+    if (targetSpeed === rawSpeed) {
+      return { unit: SPEED_LABELS[targetSpeed], convert: (v) => v, decimals: 1 };
     }
-    return { unit: 'hPa', convert: (v) => v, decimals: 1 };
-  }
-  if (lower === 'inhg') {
-    if (unitSystem === 'metric') {
-      return { unit: 'hPa', convert: (v) => v / 0.0295299831, decimals: 1 };
-    }
-    return { unit: 'inHg', convert: (v) => v, decimals: 2 };
+    return {
+      unit: SPEED_LABELS[targetSpeed],
+      convert: (v) => fromMps(toMps(v, rawSpeed), targetSpeed),
+      decimals: 1,
+    };
   }
 
-  // Length / Height / Precip
-  if (lower === 'millimeters' || lower === 'millimeter' || lower === 'mm') {
-    if (unitSystem === 'imperial') {
-      return {
-        unit: 'in',
-        convert: (v) => Number(unitConverter.value(v).from('millimeter').to('inch').value),
-        decimals: 2,
-      };
+  // Pressure / Altimeter (pa, mb, inhg)
+  let rawPres: 'pa' | 'mb' | 'inhg' | null = null;
+  if (lower === 'pascals' || lower === 'pascal' || lower === 'pa') rawPres = 'pa';
+  else if (lower === 'millibars' || lower === 'millibar' || lower === 'mb' || lower === 'hpa' || lower === 'hectopascals') rawPres = 'mb';
+  else if (lower === 'inhg') rawPres = 'inhg';
+
+  if (rawPres) {
+    const isAltimeter = varKey.includes('altimeter') || varKey.includes('alti');
+    const targetPres: 'pa' | 'mb' | 'inhg' =
+      unitSystem === 'imperial'
+        ? 'inhg'
+        : unitSystem === 'metric'
+          ? 'mb'
+          : customUnits
+            ? isAltimeter
+              ? customUnits.alti
+              : customUnits.pres
+            : rawPres;
+    const label = unitSystem === 'metric' && targetPres === 'mb' ? 'hPa' : PRES_LABELS[targetPres];
+    const decimals = targetPres === 'inhg' ? 2 : targetPres === 'pa' ? 0 : 1;
+    if (targetPres === rawPres) {
+      return { unit: label, convert: (v) => v, decimals };
     }
-    return { unit: 'mm', convert: (v) => v, decimals: getPrecisionForUnit(variable, 'mm') };
+    return {
+      unit: label,
+      convert: (v) => fromMillibars(toMillibars(v, rawPres), targetPres),
+      decimals,
+    };
   }
-  if (lower === 'centimeters' || lower === 'centimeter' || lower === 'cm') {
-    if (unitSystem === 'imperial') {
-      return {
-        unit: 'in',
-        convert: (v) => Number(unitConverter.value(v).from('centimeter').to('inch').value),
-        decimals: 1,
-      };
+
+  // Length / Height / Precip / Visibility
+  let rawLen: 'mm' | 'cm' | 'm' | 'ft' | 'in' | 'km' | 'mi' | null = null;
+  if (lower === 'millimeters' || lower === 'millimeter' || lower === 'mm') rawLen = 'mm';
+  else if (lower === 'centimeters' || lower === 'centimeter' || lower === 'cm') rawLen = 'cm';
+  else if (lower === 'meters' || lower === 'meter' || lower === 'm') rawLen = 'm';
+  else if (lower === 'feet' || lower === 'foot' || lower === 'ft') rawLen = 'ft';
+  else if (lower === 'inches' || lower === 'inch' || lower === 'in') rawLen = 'in';
+  else if (lower === 'kilometers' || lower === 'kilometer' || lower === 'km') rawLen = 'km';
+  else if (lower === 'statute miles' || lower === 'miles' || lower === 'mile' || lower === 'mi') rawLen = 'mi';
+
+  if (rawLen) {
+    const isPrecip =
+      rawLen === 'mm' || rawLen === 'cm' || rawLen === 'in' || varKey.includes('precip') || varKey.includes('rain') || varKey.includes('snow');
+    const isVisibility = rawLen === 'km' || rawLen === 'mi' || varKey.includes('visib');
+
+    let targetLen: 'mm' | 'cm' | 'm' | 'ft' | 'in' | 'km' | 'mi' = rawLen;
+    if (unitSystem === 'custom') {
+      if (customUnits) {
+        if (isVisibility) targetLen = customUnits.visibility;
+        else if (isPrecip) targetLen = customUnits.precip;
+        else targetLen = customUnits.height;
+      }
+    } else if (isVisibility) {
+      targetLen = unitSystem === 'imperial' ? 'mi' : 'km';
+    } else if (isPrecip) {
+      targetLen = unitSystem === 'imperial' ? 'in' : rawLen === 'cm' ? 'cm' : 'mm';
+    } else {
+      targetLen = unitSystem === 'imperial' ? 'ft' : 'm';
     }
-    return { unit: 'cm', convert: (v) => v, decimals: 1 };
+
+    const decimals =
+      targetLen === 'in'
+        ? isPrecip
+          ? 2
+          : 1
+        : targetLen === 'mm'
+          ? getPrecisionForUnit(variable, 'mm')
+          : targetLen === 'cm' || targetLen === 'km' || targetLen === 'mi'
+            ? 1
+            : targetLen === 'ft'
+              ? 0
+              : getPrecisionForUnit(variable, targetLen);
+
+    if (targetLen === rawLen) {
+      return { unit: targetLen, convert: (v) => v, decimals };
+    }
+    return {
+      unit: targetLen,
+      convert: (v) => fromMillimeters(toMillimeters(v, rawLen), targetLen),
+      decimals,
+    };
   }
-  if (lower === 'meters' || lower === 'meter' || lower === 'm') {
-    if (unitSystem === 'imperial') {
-      return {
-        unit: 'ft',
-        convert: (v) => Number(unitConverter.value(v).from('meter').to('foot').value),
-        decimals: getPrecisionForUnit(variable, 'ft'),
-      };
-    }
-    return { unit: 'm', convert: (v) => v, decimals: getPrecisionForUnit(variable, 'm') };
-  }
-  if (lower === 'feet' || lower === 'foot' || lower === 'ft') {
-    if (unitSystem === 'metric') {
-      return {
-        unit: 'm',
-        convert: (v) => Number(unitConverter.value(v).from('foot').to('meter').value),
-        decimals: getPrecisionForUnit(variable, 'm'),
-      };
-    }
-    return { unit: 'ft', convert: (v) => v, decimals: 0 };
-  }
-  if (lower === 'kilometers' || lower === 'kilometer' || lower === 'km') {
-    if (unitSystem === 'imperial') {
-      return {
-        unit: 'mi',
-        convert: (v) => Number(unitConverter.value(v).from('kilometer').to('mile').value),
-        decimals: 1,
-      };
-    }
-    return { unit: 'km', convert: (v) => v, decimals: 1 };
-  }
-  if (lower === 'statute miles' || lower === 'miles' || lower === 'mile' || lower === 'mi') {
-    if (unitSystem === 'metric') {
-      return {
-        unit: 'km',
-        convert: (v) => Number(unitConverter.value(v).from('mile').to('kilometer').value),
-        decimals: 1,
-      };
-    }
-    return { unit: 'mi', convert: (v) => v, decimals: 1 };
+
+  // Fuel moisture (server performs gm <-> % conversion)
+  if (lower === 'gm' || lower === 'grams' || lower === 'g') {
+    return { unit: 'gm', convert: (v) => v, decimals: 1 };
   }
 
   // Common symbolic display cleanups
@@ -488,11 +570,16 @@ export const getLatestObservationTimestamp = (latestData?: LatestStationResponse
   return latestStr;
 };
 
-export const formatElevation = (value: string | number | undefined, rawUnit: string | undefined, unitSystem: UnitSystem) => {
+export const formatElevation = (
+  value: string | number | undefined,
+  rawUnit: string | undefined,
+  unitSystem: UnitSystem,
+  customUnits?: CustomUnitsConfig
+) => {
   if (value === undefined || value === null || value === '') return null;
   const num = Number(value);
   if (!Number.isFinite(num)) return null;
-  const meta = getDisplayUnitMeta('elevation', rawUnit || 'm', unitSystem);
+  const meta = getDisplayUnitMeta('elevation', rawUnit || 'm', unitSystem, customUnits);
   const converted = meta.convert(num);
   return {
     value: converted,

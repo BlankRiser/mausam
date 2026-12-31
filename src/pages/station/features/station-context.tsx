@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
 import type { TimeMode, UnitSystem } from './station-utils';
+import type { CustomUnitsConfig } from '@/store/preferences.store';
 import type { LatestStationResponse } from '@/types/station';
 import type { MetadataStation, StationMetadata } from '@/types/station-metadata';
 
@@ -11,6 +12,8 @@ export interface StationContextValue {
   latestData: LatestStationResponse;
   stationTimezone: string;
   unitSystem: UnitSystem;
+  customUnits: CustomUnitsConfig;
+  unitsParam: string;
   setUnitSystem: (next: UnitSystem) => void;
   timeMode: TimeMode;
   setTimeMode: (next: TimeMode) => void;

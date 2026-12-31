@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useStationContext } from './station-context';
 import { formatElevation, formatRelativeObservation, formatStationTime, getLatestObservationTimestamp, getTimezoneLabel } from './station-utils';
 import { RecentIdCombobox } from '@/components/common/recent-id-combobox';
+import { UnitSwitcher } from '@/components/common/unit-switcher';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -13,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { useRecentHistoryStore } from '@/store/recent-history.store';
 
 export const StationHeader = () => {
-  const { stationId, metadataStation, latestData, stationTimezone, unitSystem, setUnitSystem, timeMode, setTimeMode, isRefreshing, refresh } =
+  const { stationId, metadataStation, latestData, stationTimezone, unitSystem, customUnits, timeMode, setTimeMode, isRefreshing, refresh } =
     useStationContext();
 
   const navigate = useNavigate({ from: '/station/$stationId' });
@@ -46,13 +47,13 @@ export const StationHeader = () => {
 
   const elevUnit = metadataStation?.UNITS?.elevation ?? latestStation?.UNITS?.elevation ?? 'm';
   const elevation = useMemo(
-    () => formatElevation(metadataStation?.ELEVATION ?? latestStation?.ELEVATION, elevUnit, unitSystem),
-    [elevUnit, latestStation?.ELEVATION, metadataStation?.ELEVATION, unitSystem]
+    () => formatElevation(metadataStation?.ELEVATION ?? latestStation?.ELEVATION, elevUnit, unitSystem, customUnits),
+    [customUnits, elevUnit, latestStation?.ELEVATION, metadataStation?.ELEVATION, unitSystem]
   );
 
   const demElevation = useMemo(
-    () => formatElevation(metadataStation?.ELEV_DEM ?? latestStation?.ELEV_DEM, elevUnit, unitSystem),
-    [elevUnit, latestStation?.ELEV_DEM, metadataStation?.ELEV_DEM, unitSystem]
+    () => formatElevation(metadataStation?.ELEV_DEM ?? latestStation?.ELEV_DEM, elevUnit, unitSystem, customUnits),
+    [customUnits, elevUnit, latestStation?.ELEV_DEM, metadataStation?.ELEV_DEM, unitSystem]
   );
 
   const locationParts = [
@@ -133,33 +134,7 @@ export const StationHeader = () => {
           </div>
 
           <div className='flex items-center gap-1.5'>
-            {/* Unit system toggle */}
-            <div
-              role='group'
-              aria-label='Unit system'
-              className='inline-flex h-7 items-center rounded-md border border-border bg-muted/60 p-0.5 text-xs'
-            >
-              <button
-                type='button'
-                onClick={() => setUnitSystem('metric')}
-                className={cn(
-                  'cursor-pointer rounded-[5px] px-2 py-0.5 font-medium transition-colors',
-                  unitSystem === 'metric' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Metric
-              </button>
-              <button
-                type='button'
-                onClick={() => setUnitSystem('imperial')}
-                className={cn(
-                  'cursor-pointer rounded-[5px] px-2 py-0.5 font-medium transition-colors',
-                  unitSystem === 'imperial' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Imperial
-              </button>
-            </div>
+            <UnitSwitcher variant='toolbar' />
 
             {/* Timezone mode toggle */}
             <div

@@ -2,12 +2,13 @@ import { Panel, Split, View, ViewType, Workspace, WorkspaceProvider, useOptional
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useMediaQuery } from '@uidotdev/usehooks';
-import { Activity, History, Info, LayoutGrid, LineChart as LineChartIcon, Map as MapIcon, Table2 } from 'lucide-react';
+import { Activity, Clock, History, Info, LayoutGrid, LineChart as LineChartIcon, Map as MapIcon, Table2 } from 'lucide-react';
 import { type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StationAllVariables } from './features/station-all-variables';
 import { StationProvider, useStationContext } from './features/station-context';
 import { StationHeader } from './features/station-header';
 import { StationHistoryQcPanel } from './features/station-history-qc-panel';
+import { StationLatencyPanel } from './features/station-latency-panel';
 import { StationMap } from './features/station-map';
 import { StationMetadataPanel } from './features/station-metadata-panel';
 import { StationObservationsTable } from './features/station-observations-table';
@@ -19,9 +20,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getMausamTrellisTokens, useActiveThemeDefinition } from '@/lib/trellis-theme';
 import { cn } from '@/lib/utils';
 import { stationRoute } from '@/router/routes';
-import { usePreferencesStore } from '@/store/preferences.store';
+import { buildSynopticUnitsParam, usePreferencesStore } from '@/store/preferences.store';
 
-type MobileTab = 'sensors' | 'inspector' | 'all' | 'metadata' | 'history' | 'map';
+type MobileTab = 'sensors' | 'inspector' | 'all' | 'latency' | 'metadata' | 'history' | 'map';
 
 export const StationDetailsPage = () => {
   return (
@@ -37,18 +38,20 @@ const StationDetailsContent = () => {
   const navigate = useNavigate({ from: '/station/$stationId' });
   const isDesktop = useMediaQuery('(min-width: 1024px)');
 
+  const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const customUnits = usePreferencesStore((s) => s.customUnits);
+  const setUnitSystem = usePreferencesStore((s) => s.setUnitSystem);
+  const timeMode = usePreferencesStore((s) => s.timeMode);
+  const setTimeMode = usePreferencesStore((s) => s.setTimeMode);
+  const unitsParam = useMemo(() => buildSynopticUnitsParam(unitSystem, customUnits), [customUnits, unitSystem]);
+
   const metadataQuery = useSuspenseQuery(stationMetadataQueryOptions({ stid: stationId }));
-  const latestQuery = useSuspenseQuery(stationLatestQueryOptions({ stid: stationId }));
+  const latestQuery = useSuspenseQuery(stationLatestQueryOptions({ stid: stationId, units: unitsParam }));
 
   const metadata = metadataQuery.data;
   const latestData = latestQuery.data;
   const metadataStation = metadata.STATION?.[0];
   const latestStation = latestData.STATION?.[0];
-
-  const unitSystem = usePreferencesStore((s) => s.unitSystem);
-  const setUnitSystem = usePreferencesStore((s) => s.setUnitSystem);
-  const timeMode = usePreferencesStore((s) => s.timeMode);
-  const setTimeMode = usePreferencesStore((s) => s.setTimeMode);
 
   const [selectedSensor, setSelectedSensor] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('sensors');
@@ -133,6 +136,8 @@ const StationDetailsContent = () => {
       latestData,
       stationTimezone,
       unitSystem,
+      customUnits,
+      unitsParam,
       setUnitSystem,
       timeMode,
       setTimeMode,
@@ -144,6 +149,7 @@ const StationDetailsContent = () => {
       refresh,
     }),
     [
+      customUnits,
       focusInspector,
       isRefreshing,
       latestData,
@@ -159,6 +165,7 @@ const StationDetailsContent = () => {
       stationTimezone,
       timeMode,
       unitSystem,
+      unitsParam,
     ]
   );
 
@@ -218,7 +225,7 @@ const DesktopTrellisWorkspace = ({ onRegisterFocusInspector }: { onRegisterFocus
         tokens={workspaceTokens}
         motion='system'
         storageKey='mausam-station-workspace'
-        version={1}
+        version={2}
         tabs={{ inset: 4 }}
         label='Station details workspace'
       >
@@ -232,6 +239,10 @@ const DesktopTrellisWorkspace = ({ onRegisterFocusInspector }: { onRegisterFocus
 
         <ViewType id='all-variables' title='All Variables' icon={<LayoutGrid className='size-3.5' />} closable={false}>
           <StationAllVariables />
+        </ViewType>
+
+        <ViewType id='latency' title='Latency' icon={<Clock className='size-3.5' />} closable={false}>
+          <StationLatencyPanel />
         </ViewType>
 
         <ViewType id='metadata' title='Metadata' icon={<Info className='size-3.5' />} closable={false}>
@@ -255,6 +266,7 @@ const DesktopTrellisWorkspace = ({ onRegisterFocusInspector }: { onRegisterFocus
           <Panel id='right-pane' selected={0}>
             <View type='inspector' />
             <View type='all-variables' />
+            <View type='latency' />
             <View type='station-map' />
           </Panel>
         </Split>
@@ -284,6 +296,7 @@ const MOBILE_TABS: Array<{ id: MobileTab; label: string; icon: ReactNode }> = [
   { id: 'sensors', label: 'Sensors', icon: <Table2 className='size-3.5' /> },
   { id: 'inspector', label: 'Charts', icon: <LineChartIcon className='size-3.5' /> },
   { id: 'all', label: 'All', icon: <LayoutGrid className='size-3.5' /> },
+  { id: 'latency', label: 'Latency', icon: <Clock className='size-3.5' /> },
   { id: 'metadata', label: 'Info', icon: <Info className='size-3.5' /> },
   { id: 'history', label: 'History', icon: <History className='size-3.5' /> },
   { id: 'map', label: 'Map', icon: <MapIcon className='size-3.5' /> },
@@ -318,6 +331,7 @@ const MobileStationLayout = ({ activeTab, onTabChange }: { activeTab: MobileTab;
         {activeTab === 'sensors' && <StationObservationsTable />}
         {activeTab === 'inspector' && <StationVariableInspector />}
         {activeTab === 'all' && <StationAllVariables />}
+        {activeTab === 'latency' && <StationLatencyPanel />}
         {activeTab === 'metadata' && <StationMetadataPanel />}
         {activeTab === 'history' && <StationHistoryQcPanel />}
         {activeTab === 'map' && (

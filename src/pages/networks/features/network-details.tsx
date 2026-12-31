@@ -7,6 +7,7 @@ import { ArrowLeft, ExternalLink, Globe as GlobeIcon, Info, Table2 } from 'lucid
 import { type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { networkQueryOptions } from '@/api/query-factory';
 import { RecentIdCombobox } from '@/components/common/recent-id-combobox';
+import { UnitSwitcher } from '@/components/common/unit-switcher';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getMausamTrellisTokens, useActiveThemeDefinition } from '@/lib/trellis-theme';
@@ -33,8 +34,6 @@ const NetworkDetailsContent = () => {
   const navigate = useNavigate({ from: '/networks/$networkId' });
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const { preset, resolvedMode: resolvedTheme } = useActiveThemeDefinition();
-  const unitSystem = usePreferencesStore((s) => s.unitSystem);
-  const setUnitSystem = usePreferencesStore((s) => s.setUnitSystem);
   const timeMode = usePreferencesStore((s) => s.timeMode);
   const setTimeMode = usePreferencesStore((s) => s.setTimeMode);
   const recentNetworks = useRecentHistoryStore((s) => s.networks);
@@ -99,32 +98,7 @@ const NetworkDetailsContent = () => {
             </div>
 
             <div className='flex items-center gap-1.5'>
-              <div
-                role='group'
-                aria-label='Unit system'
-                className='inline-flex h-7 items-center rounded-md border border-border bg-muted/60 p-0.5 text-xs'
-              >
-                <button
-                  type='button'
-                  onClick={() => setUnitSystem('metric')}
-                  className={cn(
-                    'cursor-pointer rounded-[5px] px-2 py-0.5 font-medium transition-colors',
-                    unitSystem === 'metric' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  Metric
-                </button>
-                <button
-                  type='button'
-                  onClick={() => setUnitSystem('imperial')}
-                  className={cn(
-                    'cursor-pointer rounded-[5px] px-2 py-0.5 font-medium transition-colors',
-                    unitSystem === 'imperial' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  Imperial
-                </button>
-              </div>
+              <UnitSwitcher variant='toolbar' />
 
               <div
                 role='group'

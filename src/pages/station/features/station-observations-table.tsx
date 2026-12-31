@@ -32,8 +32,10 @@ import { getVariableIcon } from '@/data/variables';
 import { cn } from '@/lib/utils';
 import { useGlobalDataStore } from '@/store/global-data.store';
 
+import type { CustomUnitsConfig } from '@/store/preferences.store';
+
 export const StationObservationsTable = () => {
-  const { latestData, metadataStation, stationTimezone, unitSystem, timeMode, selectedVariable, selectedSensor, selectVariable } =
+  const { latestData, metadataStation, stationTimezone, unitSystem, customUnits, timeMode, selectedVariable, selectedSensor, selectVariable } =
     useStationContext();
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
 
@@ -136,7 +138,7 @@ export const StationObservationsTable = () => {
         id: 'value',
         accessorFn: (row) => {
           if (!isNumericValue(row.value)) return Number.NEGATIVE_INFINITY;
-          const unitMeta = getDisplayUnitMeta(row.variable, row.rawUnit, unitSystem);
+          const unitMeta = getDisplayUnitMeta(row.variable, row.rawUnit, unitSystem, customUnits);
           return unitMeta.convert(row.value);
         },
         header: ({ column }) => <SortableHeader label='Value' column={column} align='right' />,
@@ -146,7 +148,7 @@ export const StationObservationsTable = () => {
             return <span className='block text-right text-muted-foreground'>—</span>;
           }
 
-          const unitMeta = getDisplayUnitMeta(item.variable, item.rawUnit, unitSystem);
+          const unitMeta = getDisplayUnitMeta(item.variable, item.rawUnit, unitSystem, customUnits);
 
           if (isCloudLayerObject(item.value)) {
             const rawHeight = Number(item.value.height_agl);
@@ -187,7 +189,7 @@ export const StationObservationsTable = () => {
         header: () => <span className='text-[11px] font-medium text-muted-foreground'>Unit</span>,
         cell: ({ row }) => {
           const item = row.original;
-          const unitMeta = getDisplayUnitMeta(item.variable, item.rawUnit, unitSystem);
+          const unitMeta = getDisplayUnitMeta(item.variable, item.rawUnit, unitSystem, customUnits);
           if (!item.hasObservation || !unitMeta.unit) {
             return <span className='text-xs text-muted-foreground/50'>—</span>;
           }
@@ -205,7 +207,7 @@ export const StationObservationsTable = () => {
           }
           return (
             <div className='hidden @xl:block'>
-              <InlineRangeBar row={item} unitSystem={unitSystem} />
+              <InlineRangeBar row={item} unitSystem={unitSystem} customUnits={customUnits} />
             </div>
           );
         },
@@ -225,7 +227,7 @@ export const StationObservationsTable = () => {
         },
       },
     ],
-    [selectedSensor, selectedVariable, stationTimezone, timeMode, tzLabel, unitSystem]
+    [customUnits, selectedSensor, selectedVariable, stationTimezone, timeMode, tzLabel, unitSystem]
   );
 
   const table = useReactTable({
@@ -370,7 +372,13 @@ export const StationObservationsTable = () => {
                     {row.getIsExpanded() && (
                       <tr>
                         <td colSpan={row.getVisibleCells().length} className='border-b border-border bg-muted/40 px-4 py-2.5'>
-                          <ExpandedSensorDetails row={item} stationTimezone={stationTimezone} timeMode={timeMode} unitSystem={unitSystem} />
+                          <ExpandedSensorDetails
+                            row={item}
+                            stationTimezone={stationTimezone}
+                            timeMode={timeMode}
+                            unitSystem={unitSystem}
+                            customUnits={customUnits}
+                          />
                         </td>
                       </tr>
                     )}
@@ -449,11 +457,11 @@ const CategoryChip = ({ label, count, active, onClick }: { label: string; count:
   </button>
 );
 
-const InlineRangeBar = ({ row, unitSystem }: { row: SensorObservationRow; unitSystem: UnitSystem }) => {
+const InlineRangeBar = ({ row, unitSystem, customUnits }: { row: SensorObservationRow; unitSystem: UnitSystem; customUnits: CustomUnitsConfig }) => {
   const summary = row.minMaxSummary;
   if (!summary || !isNumericValue(row.value)) return null;
 
-  const unitMeta = getDisplayUnitMeta(row.variable, row.rawUnit, unitSystem);
+  const unitMeta = getDisplayUnitMeta(row.variable, row.rawUnit, unitSystem, customUnits);
   const minVal = unitMeta.convert(summary.min);
   const maxVal = unitMeta.convert(summary.max);
   const currentVal = unitMeta.convert(row.value);
@@ -499,13 +507,15 @@ const ExpandedSensorDetails = ({
   stationTimezone,
   timeMode,
   unitSystem,
+  customUnits,
 }: {
   row: SensorObservationRow;
   stationTimezone: string;
   timeMode: 'local' | 'utc';
   unitSystem: UnitSystem;
+  customUnits: CustomUnitsConfig;
 }) => {
-  const posMeta = getDisplayUnitMeta('position', row.positionUnit || 'm', unitSystem);
+  const posMeta = getDisplayUnitMeta('position', row.positionUnit || 'm', unitSystem, customUnits);
   const positionText =
     row.position !== null && row.position !== '' && Number.isFinite(Number(row.position))
       ? `${formatNumericValue(posMeta.convert(Number(row.position)), 1)} ${posMeta.unit}`

@@ -53,6 +53,7 @@ const SummaryContent = ({ units }: { units: Record<string, string> }) => {
   const currentVariable = useCurrentState((s) => s.currentVariable);
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
   const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const customUnits = usePreferencesStore((s) => s.customUnits);
   const timeMode = usePreferencesStore((s) => s.timeMode);
   const [copiedCoords, setCopiedCoords] = useState(false);
 
@@ -62,7 +63,7 @@ const SummaryContent = ({ units }: { units: Record<string, string> }) => {
     const firstKey = sensorGroup && typeof sensorGroup === 'object' ? Object.keys(sensorGroup)[0] : undefined;
     const ob = firstKey ? currentStation.OBSERVATIONS?.[firstKey] : undefined;
     const rawUnit = units?.[currentVariable] ?? variableLabels?.[currentVariable]?.unit ?? '';
-    const unitMeta = getDisplayUnitMeta(currentVariable, rawUnit, unitSystem);
+    const unitMeta = getDisplayUnitMeta(currentVariable, rawUnit, unitSystem, customUnits);
     const numericValue = isNumericValue(ob?.value) ? unitMeta.convert(ob.value) : null;
 
     // Extract recent min/max envelope when available
@@ -87,17 +88,17 @@ const SummaryContent = ({ units }: { units: Record<string, string> }) => {
       minMax,
       label: variableLabels?.[currentVariable]?.long_name ?? currentVariable,
     };
-  }, [currentStation, currentVariable, unitSystem, units, variableLabels]);
+  }, [currentStation, currentVariable, customUnits, unitSystem, units, variableLabels]);
 
   const elevation = useMemo(() => {
     if (!currentStation) return null;
-    return formatElevation(currentStation.ELEVATION, currentStation.UNITS?.elevation ?? 'm', unitSystem);
-  }, [currentStation, unitSystem]);
+    return formatElevation(currentStation.ELEVATION, currentStation.UNITS?.elevation ?? 'm', unitSystem, customUnits);
+  }, [currentStation, customUnits, unitSystem]);
 
   const elevDem = useMemo(() => {
     if (!currentStation?.ELEV_DEM) return null;
-    return formatElevation(currentStation.ELEV_DEM, currentStation.UNITS?.elevation ?? 'm', unitSystem);
-  }, [currentStation, unitSystem]);
+    return formatElevation(currentStation.ELEV_DEM, currentStation.UNITS?.elevation ?? 'm', unitSystem, customUnits);
+  }, [currentStation, customUnits, unitSystem]);
 
   if (!currentStation) {
     return (

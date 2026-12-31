@@ -25,10 +25,14 @@ export const StationMarker: React.FC<{
   const setCurrentStation = useCurrentState((state) => state.setCurrentStation);
   const currentVariable = useCurrentState((state) => state.currentVariable);
   const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const customUnits = usePreferencesStore((s) => s.customUnits);
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
 
   const rawUnit = units?.[currentVariable] ?? variableLabels?.[currentVariable]?.unit ?? '';
-  const unitMeta = useMemo(() => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem), [currentVariable, rawUnit, unitSystem]);
+  const unitMeta = useMemo(
+    () => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem, customUnits),
+    [currentVariable, customUnits, rawUnit, unitSystem]
+  );
 
   const markerItems = useMemo(
     () =>
@@ -91,11 +95,15 @@ const MarkerTooltipContents: React.FC<{
   const currentVariable = useCurrentState((state) => state.currentVariable);
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
   const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const customUnits = usePreferencesStore((s) => s.customUnits);
   const timeMode = usePreferencesStore((s) => s.timeMode);
 
   const variables = useMemo(() => getVariableData(station, currentVariable), [station, currentVariable]);
   const rawUnit = units?.[currentVariable] ?? variableLabels?.[currentVariable]?.unit ?? '';
-  const unitMeta = useMemo(() => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem), [currentVariable, rawUnit, unitSystem]);
+  const unitMeta = useMemo(
+    () => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem, customUnits),
+    [currentVariable, customUnits, rawUnit, unitSystem]
+  );
   const tzLabel = getTimezoneLabel(station.TIMEZONE, timeMode);
   const reading = variables?.[0];
 

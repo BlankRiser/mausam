@@ -54,6 +54,7 @@ export const HomeStationsList = ({
   const currentStation = useCurrentState((s) => s.currentStation);
   const setCurrentStation = useCurrentState((s) => s.setCurrentStation);
   const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const customUnits = usePreferencesStore((s) => s.customUnits);
   const timeMode = usePreferencesStore((s) => s.timeMode);
   const variableLabels = useGlobalDataStore((s) => s.variableLabels);
 
@@ -61,7 +62,10 @@ export const HomeStationsList = ({
   const [sorting, setSorting] = useState<SortingState>([{ id: 'value', desc: true }]);
 
   const rawUnit = units?.[currentVariable] ?? variableLabels?.[currentVariable]?.unit ?? '';
-  const unitMeta = useMemo(() => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem), [currentVariable, rawUnit, unitSystem]);
+  const unitMeta = useMemo(
+    () => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem, customUnits),
+    [currentVariable, customUnits, rawUnit, unitSystem]
+  );
 
   const rows = useMemo<StationMapRow[]>(() => {
     const q = query.trim().toLowerCase();

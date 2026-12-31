@@ -1,6 +1,7 @@
 import { getDisplayUnitMeta, formatCompactNumber } from '@/pages/station/features/station-utils';
 
 import type { UnitSystem } from '@/pages/station/features/station-utils';
+import type { CustomUnitsConfig } from '@/store/preferences.store';
 
 export type ColorScaleKind = 'continuous' | 'bucket' | 'cyclic';
 
@@ -470,8 +471,13 @@ export const normalizeValueToCanonical = (value: number, rawUnit: string | undef
   if (!raw || raw === canon) return value;
 
   // Temperature
-  if (canon === 'celsius' && (raw === 'fahrenheit' || raw === '°f' || raw === 'f')) {
-    return ((value - 32) * 5) / 9;
+  if (canon === 'celsius') {
+    if (raw === 'fahrenheit' || raw === '°f' || raw === 'f') {
+      return ((value - 32) * 5) / 9;
+    }
+    if (raw === 'kelvin' || raw === 'k' || raw === '°k') {
+      return value - 273.15;
+    }
   }
   // Speed
   if (canon === 'kph') {
@@ -481,21 +487,22 @@ export const normalizeValueToCanonical = (value: number, rawUnit: string | undef
   }
   // Pressure
   if (canon === 'mb') {
+    if (raw === 'hpa' || raw === 'hectopascals' || raw === 'millibars' || raw === 'millibar') return value;
     if (raw === 'pascals' || raw === 'pascal' || raw === 'pa') return value / 100;
     if (raw === 'inhg') return value / 0.0295299831;
     if (raw === 'kpa') return value * 10;
   }
   // Precip / Snow (canonical mm)
   if (canon === 'mm') {
-    if (raw === 'cm' || raw === 'centimeters') return value * 10;
-    if (raw === 'in' || raw === 'inches') return value * 25.4;
-    if (raw === 'm' || raw === 'meters') return value * 1000;
+    if (raw === 'cm' || raw === 'centimeters' || raw === 'centimeter') return value * 10;
+    if (raw === 'in' || raw === 'inches' || raw === 'inch') return value * 25.4;
+    if (raw === 'm' || raw === 'meters' || raw === 'meter') return value * 1000;
   }
   // Visibility / Ceiling (canonical m)
   if (canon === 'm') {
-    if (raw === 'km' || raw === 'kilometers') return value * 1000;
-    if (raw === 'ft' || raw === 'feet') return value * 0.3048;
-    if (raw === 'mi' || raw === 'miles' || raw === 'statute miles') return value * 1609.344;
+    if (raw === 'km' || raw === 'kilometers' || raw === 'kilometer') return value * 1000;
+    if (raw === 'ft' || raw === 'feet' || raw === 'foot') return value * 0.3048;
+    if (raw === 'mi' || raw === 'miles' || raw === 'mile' || raw === 'statute miles') return value * 1609.344;
   }
 
   return value;
@@ -594,8 +601,14 @@ export const evaluateScaleColor = (
 };
 
 /** Converts a canonical tick value into the user's active display unit for legend labels ONLY (never affects color mapping!). */
-export const formatScaleTickLabel = (canonicalValue: number, variableKey: string, scale: WeatherColorScale, unitSystem: UnitSystem): string => {
-  const meta = getDisplayUnitMeta(variableKey, scale.canonicalUnit, unitSystem);
+export const formatScaleTickLabel = (
+  canonicalValue: number,
+  variableKey: string,
+  scale: WeatherColorScale,
+  unitSystem: UnitSystem,
+  customUnits?: CustomUnitsConfig
+): string => {
+  const meta = getDisplayUnitMeta(variableKey, scale.canonicalUnit, unitSystem, customUnits);
   const converted = meta.convert(canonicalValue);
   if (Math.abs(converted) < 1 && converted !== 0) {
     return formatCompactNumber(converted, 2);

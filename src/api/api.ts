@@ -6,6 +6,7 @@ import { useKeysStore } from '@/store/env-keys.store';
 import type { ApiErrorResponse } from '@/types/common';
 import type { Networks } from '@/types/networks';
 import type { LatestStationResponse } from '@/types/station';
+import type { StationLatencyResponse, StationPercentilesResponse, StationStatisticsResponse } from '@/types/station-analytics';
 import type { StationMetadata } from '@/types/station-metadata';
 import type { Variables } from '@/types/variables';
 
@@ -83,6 +84,27 @@ const createAPI = ({ base }: { base: string }) => {
             searchParams,
           })
           .json<LatestStationResponse>();
+      },
+      getLatency: ({ searchParams }: { searchParams: SearchParamsType }) => {
+        return fetcher
+          .get('stations/latency', {
+            searchParams,
+          })
+          .json<StationLatencyResponse>();
+      },
+      getStatistics: ({ searchParams }: { searchParams: SearchParamsType }) => {
+        return fetcher
+          .get('stations/statistics', {
+            searchParams,
+          })
+          .json<StationStatisticsResponse>();
+      },
+      getPercentiles: ({ searchParams }: { searchParams: SearchParamsType }) => {
+        return fetcher
+          .get('stations/percentiles', {
+            searchParams,
+          })
+          .json<StationPercentilesResponse>();
       },
     },
   };

@@ -101,7 +101,7 @@ export function getVariableIcon(variableKey: string): ReactNode {
 
   // Exact matches for custom brand variable icons
   if (key === 'air_temp') {
-    return <AirTemperature className='size-5 shrink-0 text-current' />;
+    return <Thermometer className='size-5 shrink-0 text-current' />;
   }
   if (key === 'dew_point_temperature') {
     return <DewPointTemperature className='size-4 shrink-0 text-current' />;
