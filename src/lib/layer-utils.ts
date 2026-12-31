@@ -1,19 +1,8 @@
-import type { FeatureCollection, Point } from 'geojson';
-import type {
-  Map as MapLibreMap,
-  MapLayerMouseEvent,
-  MapStyleImageMissingEvent,
-  SymbolLayerSpecification,
-} from 'maplibre-gl';
-import {
-  buildMarkerIconId,
-  MarkerRenderOptions,
-  MarkerVariant,
-  parseMarkerIconId,
-  renderMarkerImage,
-  ResolvedTheme,
-} from './canvas-utils';
+import { buildMarkerIconId, MarkerRenderOptions, MarkerVariant, parseMarkerIconId, renderMarkerImage, ResolvedTheme } from './canvas-utils';
 import { MinMax, Station } from '@/types/station';
+
+import type { FeatureCollection, Point } from 'geojson';
+import type { Map as MapLibreMap, MapLayerMouseEvent, MapStyleImageMissingEvent, SymbolLayerSpecification } from 'maplibre-gl';
 
 export const DEFAULT_MARKER_SOURCE_ID = 'canvas-markers-source';
 export const DEFAULT_MARKER_LAYER_ID = 'canvas-markers-layer';
@@ -27,9 +16,7 @@ export interface MarkerLayerItem<T = unknown> {
   data: T;
 }
 
-export function createMarkerSymbolLayerStyle(
-  layerId: string = DEFAULT_MARKER_LAYER_ID
-): Omit<SymbolLayerSpecification, 'source'> {
+export function createMarkerSymbolLayerStyle(layerId: string = DEFAULT_MARKER_LAYER_ID): Omit<SymbolLayerSpecification, 'source'> {
   return {
     id: layerId,
     type: 'symbol',
@@ -103,19 +90,12 @@ export function buildMarkerGeoJson<T>(
   };
 }
 
-export function syncMapMarkerImages(
-  map: MapLibreMap,
-  uniqueIconOptions: Map<string, MarkerRenderOptions>
-): void {
+export function syncMapMarkerImages(map: MapLibreMap, uniqueIconOptions: Map<string, MarkerRenderOptions>): void {
   for (const [iconId, opts] of uniqueIconOptions) {
     if (!map.hasImage(iconId)) {
       const rendered = renderMarkerImage(opts);
       if (rendered) {
-        map.addImage(
-          iconId,
-          { width: rendered.width, height: rendered.height, data: rendered.data },
-          { pixelRatio: rendered.pixelRatio }
-        );
+        map.addImage(iconId, { width: rendered.width, height: rendered.height, data: rendered.data }, { pixelRatio: rendered.pixelRatio });
       }
     }
   }
@@ -133,11 +113,7 @@ export function registerMarkerLayerEvents<T>(
     if (!parsed) return;
     const rendered = renderMarkerImage(parsed);
     if (rendered && !map.hasImage(e.id)) {
-      map.addImage(
-        e.id,
-        { width: rendered.width, height: rendered.height, data: rendered.data },
-        { pixelRatio: rendered.pixelRatio }
-      );
+      map.addImage(e.id, { width: rendered.width, height: rendered.height, data: rendered.data }, { pixelRatio: rendered.pixelRatio });
     }
   };
 
@@ -182,10 +158,7 @@ export interface SensorVariableDetails {
   minMax?: MinMax;
 }
 
-export function getSensorVariableDetails(
-  station: Station,
-  selectedVariable: keyof typeof station.SENSOR_VARIABLES
-): SensorVariableDetails | null {
+export function getSensorVariableDetails(station: Station, selectedVariable: keyof typeof station.SENSOR_VARIABLES): SensorVariableDetails | null {
   const sensorVariable = station.SENSOR_VARIABLES?.[selectedVariable];
   if (!sensorVariable) return null;
 
@@ -205,7 +178,8 @@ export function getSensorVariableDetails(
 
 export function prepareStationMarkers(
   stations: Array<Station> | undefined,
-  currentVariable: keyof Station['SENSOR_VARIABLES']
+  currentVariable: keyof Station['SENSOR_VARIABLES'],
+  formatValue?: (rawValue: number) => string
 ): Array<MarkerLayerItem<Station>> {
   if (!stations?.length) return [];
   const items: Array<MarkerLayerItem<Station>> = [];
@@ -220,7 +194,7 @@ export function prepareStationMarkers(
     const latitude = +station.LATITUDE;
     if (Number.isNaN(longitude) || Number.isNaN(latitude)) continue;
 
-    const label = typeof rawValue === 'number' ? rawValue.toFixed(0) : String(rawValue);
+    const label = typeof rawValue === 'number' ? (formatValue ? formatValue(rawValue) : rawValue.toFixed(0)) : String(rawValue);
 
     items.push({
       id: station.STID,

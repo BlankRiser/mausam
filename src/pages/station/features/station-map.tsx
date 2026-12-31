@@ -1,15 +1,70 @@
-import { Marker, NavigationControl } from '@vis.gl/react-maplibre';
+import { Layer, NavigationControl, Source } from '@vis.gl/react-maplibre';
 import { ExternalLink } from 'lucide-react';
-import { LocationMarker } from '@/assets/icons';
+import { useMemo } from 'react';
 import { MapWrapper } from '@/components/common/map-wrapper';
+import { useResolvedTheme } from '@/lib/trellis-theme';
 
 import type { StationMetadata } from '@/types/station-metadata';
+import type { FeatureCollection, Point } from 'geojson';
+import type { CircleLayerSpecification } from 'maplibre-gl';
 
 export const StationMap = ({ data }: { data: StationMetadata }) => {
+  const resolvedTheme = useResolvedTheme();
   const station = data?.STATION?.[0];
   const lat = Number(station?.LATITUDE);
   const lon = Number(station?.LONGITUDE);
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
+
+  const stationGeoJson = useMemo<FeatureCollection<Point>>(
+    () => ({
+      type: 'FeatureCollection',
+      features: hasCoords
+        ? [
+            {
+              type: 'Feature',
+              geometry: {
+                type: 'Point',
+                coordinates: [lon, lat],
+              },
+              properties: {
+                id: station.STID,
+                name: station.NAME,
+              },
+            },
+          ]
+        : [],
+    }),
+    [hasCoords, lat, lon, station?.NAME, station?.STID]
+  );
+
+  const isDark = resolvedTheme === 'dark';
+
+  const haloLayer = useMemo<Omit<CircleLayerSpecification, 'source'>>(
+    () => ({
+      id: 'station-location-halo',
+      type: 'circle',
+      paint: {
+        'circle-radius': 18,
+        'circle-color': isDark ? '#60a5fa' : '#3b82f6',
+        'circle-opacity': isDark ? 0.24 : 0.2,
+      },
+    }),
+    [isDark]
+  );
+
+  const dotLayer = useMemo<Omit<CircleLayerSpecification, 'source'>>(
+    () => ({
+      id: 'station-location-dot',
+      type: 'circle',
+      paint: {
+        'circle-radius': 7,
+        'circle-color': isDark ? '#60a5fa' : '#2563eb',
+        'circle-stroke-width': 2.5,
+        'circle-stroke-color': isDark ? '#171717' : '#ffffff',
+      },
+    }),
+    [isDark]
+  );
 
   if (!hasCoords) {
     return (
@@ -36,9 +91,10 @@ export const StationMap = ({ data }: { data: StationMetadata }) => {
         }}
       >
         <NavigationControl position='top-right' showCompass={true} />
-        <Marker longitude={lon} latitude={lat}>
-          <LocationMarker className='size-8 text-blue-600 drop-shadow-md dark:text-blue-400' />
-        </Marker>
+        <Source id='station-location-source' type='geojson' data={stationGeoJson}>
+          <Layer {...haloLayer} />
+          <Layer {...dotLayer} />
+        </Source>
       </MapWrapper>
 
       <div className='pointer-events-auto absolute bottom-3 left-3 flex items-center gap-2 rounded-md border border-border bg-card/92 px-2.5 py-1.5 text-[11px] tabular-nums shadow-sm backdrop-blur-xs'>

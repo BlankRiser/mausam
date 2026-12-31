@@ -20,6 +20,7 @@ export interface MarkerLayerProps<T = unknown> {
   onSelect?: (item: MarkerLayerItem<T>) => void;
   sourceId?: string;
   layerId?: string;
+  mapId?: string;
 }
 
 export function MarkerLayer<T = unknown>({
@@ -29,8 +30,10 @@ export function MarkerLayer<T = unknown>({
   onSelect,
   sourceId = DEFAULT_MARKER_SOURCE_ID,
   layerId = DEFAULT_MARKER_LAYER_ID,
+  mapId,
 }: MarkerLayerProps<T>) {
-  const { map: mapRef } = useMap();
+  const maps = useMap();
+  const mapRef = mapId ? maps[mapId] : (maps.current ?? maps.map);
   const { theme } = useTheme();
 
   const resolvedTheme: ResolvedTheme = useMemo(() => {

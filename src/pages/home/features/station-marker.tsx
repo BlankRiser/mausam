@@ -22,8 +22,20 @@ export const StationMarker: React.FC<{
   const currentStation = useCurrentState((state) => state.currentStation);
   const setCurrentStation = useCurrentState((state) => state.setCurrentStation);
   const currentVariable = useCurrentState((state) => state.currentVariable);
+  const unitSystem = usePreferencesStore((s) => s.unitSystem);
+  const variableLabels = useGlobalDataStore((s) => s.variableLabels);
 
-  const markerItems = useMemo(() => prepareStationMarkers(stations, currentVariable), [stations, currentVariable]);
+  const rawUnit = units?.[currentVariable] ?? variableLabels?.[currentVariable]?.unit ?? '';
+  const unitMeta = useMemo(() => getDisplayUnitMeta(currentVariable, rawUnit, unitSystem), [currentVariable, rawUnit, unitSystem]);
+
+  const markerItems = useMemo(
+    () =>
+      prepareStationMarkers(stations, currentVariable, (val) => {
+        const converted = unitMeta.convert(val);
+        return Math.round(converted).toString();
+      }),
+    [stations, currentVariable, unitMeta]
+  );
 
   const selectedId = currentStation?.STID ?? null;
 
